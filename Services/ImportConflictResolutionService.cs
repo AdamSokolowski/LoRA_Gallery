@@ -22,18 +22,41 @@ public sealed class ImportConflictResolutionService
         if (string.IsNullOrWhiteSpace(jobId))
             throw new ArgumentException("JobId nie może być pusty.", nameof(jobId));
 
-        return _imports.GetItems(jobId)
+        List<ImportItemRecord> items = _imports.GetItems(jobId).ToList();
+
+        return items
             .Where(IsConflict)
-            .Select(item => new ImportConflictRequest
+            .Select(item =>
             {
-                ItemId = item.Id,
-                SourcePath = item.SourcePath,
-                CurrentBaseName = item.ResolvedBaseName ?? item.PlannedBaseName,
-                ExistingFullPath = ExistingPath(item.PlannedFullPath),
-                ExistingMetadataPath = ExistingPath(item.PlannedMetadataPath),
-                ExistingThumbnailPath = ExistingPath(item.PlannedThumbnailPath),
-                ProposedBaseName = item.ResolvedBaseName
-            }).ToList();
+                string? existingFull = ExistingPath(item.PlannedFullPath);
+                string? existingMetadata = ExistingPath(item.PlannedMetadataPath);
+                string? existingThumbnail = ExistingPath(item.PlannedThumbnailPath);
+
+                // A DuplicateInBatch conflict has no destination file yet. Show the
+                // earlier source image that reserved the same destination instead.
+                if (string.Equals(item.IssueType, "DuplicateInBatch", StringComparison.OrdinalIgnoreCase))
+                {
+                    ImportItemRecord? earlierItem = FindEarlierBatchItem(items, item);
+                    if (earlierItem is not null)
+                    {
+                        existingFull = earlierItem.SourcePath;
+                        existingMetadata = null;
+                        existingThumbnail = null;
+                    }
+                }
+
+                return new ImportConflictRequest
+                {
+                    ItemId = item.Id,
+                    SourcePath = item.SourcePath,
+                    CurrentBaseName = item.ResolvedBaseName ?? item.PlannedBaseName,
+                    ExistingFullPath = existingFull,
+                    ExistingMetadataPath = existingMetadata,
+                    ExistingThumbnailPath = existingThumbnail,
+                    ProposedBaseName = item.ResolvedBaseName
+                };
+            })
+            .ToList();
     }
 
     public void ResolveSkip(string jobId, string itemId)
@@ -61,6 +84,11 @@ public sealed class ImportConflictResolutionService
         string safeName = ValidateBaseName(newBaseName);
         ImportItemRecord item = GetItem(jobId, itemId);
         EnsureConflict(item);
+
+        List<ImportItemRecord> allItems = _imports.GetItems(jobId).ToList();
+        if (DestinationSetReservedByAnotherItem(item, safeName, allItems))
+            throw new IOException($"Nazwa „{safeName}” jest już zarezerwowana przez inny element tego importu lub istnieje w katalogu docelowym.");
+
         ApplyResolvedBaseName(item, safeName);
         item.Resolution = ImportConflictResolution.ManualRename;
         item.Status = "Planned";
@@ -73,11 +101,9 @@ public sealed class ImportConflictResolutionService
         ImportItemRecord item = GetItem(jobId, itemId);
         EnsureConflict(item);
 
+        List<ImportItemRecord> allItems = _imports.GetItems(jobId).ToList();
         string original = item.ResolvedBaseName ?? item.PlannedBaseName;
         string stem = Path.GetFileNameWithoutExtension(original);
-        string directory = Path.GetDirectoryName(item.PlannedFullPath)
-            ?? throw new InvalidOperationException("Brak katalogu docelowego.");
-        string fullExtension = Path.GetExtension(item.PlannedFullPath);
         string candidate;
         int index = 1;
 
@@ -85,7 +111,7 @@ public sealed class ImportConflictResolutionService
         {
             candidate = $"{stem} ({index++})";
         }
-        while (DestinationSetExists(item, candidate, directory, fullExtension));
+        while (DestinationSetReservedByAnotherItem(item, candidate, allItems));
 
         ApplyResolvedBaseName(item, candidate);
         item.Resolution = ImportConflictResolution.AddIndex;
@@ -101,6 +127,37 @@ public sealed class ImportConflictResolutionService
 
         return _imports.GetItems(jobId).FirstOrDefault(x => x.Id == itemId)
             ?? throw new InvalidOperationException($"Nie znaleziono elementu importu: {itemId}");
+    }
+
+    private static ImportItemRecord? FindEarlierBatchItem(
+        IReadOnlyList<ImportItemRecord> items,
+        ImportItemRecord current)
+    {
+        int currentIndex = -1;
+        for (int i = 0; i < items.Count; i++)
+        {
+            if (string.Equals(items[i].Id, current.Id, StringComparison.Ordinal))
+            {
+                currentIndex = i;
+                break;
+            }
+        }
+
+        if (currentIndex <= 0)
+            return null;
+
+        string[] currentPaths = GetPlannedSetPaths(current);
+        for (int i = currentIndex - 1; i >= 0; i--)
+        {
+            ImportItemRecord candidate = items[i];
+            if (string.Equals(candidate.Status, "Skipped", StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            if (GetPlannedSetPaths(candidate).Intersect(currentPaths, StringComparer.OrdinalIgnoreCase).Any())
+                return candidate;
+        }
+
+        return null;
     }
 
     private static bool IsConflict(ImportItemRecord item) =>
@@ -144,12 +201,62 @@ public sealed class ImportConflictResolutionService
         item.PlannedThumbnailPath = Path.Combine(thumbnailDirectory, baseName + Path.GetExtension(item.PlannedThumbnailPath));
     }
 
-    private static bool DestinationSetExists(ImportItemRecord item, string baseName, string fullDirectory, string fullExtension)
+    private static bool DestinationSetReservedByAnotherItem(
+        ImportItemRecord current,
+        string baseName,
+        IReadOnlyList<ImportItemRecord> allItems)
     {
-        string metadataDirectory = Path.GetDirectoryName(item.PlannedMetadataPath)!;
-        string thumbnailDirectory = Path.GetDirectoryName(item.PlannedThumbnailPath)!;
-        return File.Exists(Path.Combine(fullDirectory, baseName + fullExtension)) ||
-               File.Exists(Path.Combine(metadataDirectory, baseName + ".json")) ||
-               File.Exists(Path.Combine(thumbnailDirectory, baseName + Path.GetExtension(item.PlannedThumbnailPath)));
+        string fullDirectory = Path.GetDirectoryName(current.PlannedFullPath)
+            ?? throw new InvalidOperationException("Brak katalogu Full.");
+        string metadataDirectory = Path.GetDirectoryName(current.PlannedMetadataPath)
+            ?? throw new InvalidOperationException("Brak katalogu Metadata.");
+        string thumbnailDirectory = Path.GetDirectoryName(current.PlannedThumbnailPath)
+            ?? throw new InvalidOperationException("Brak katalogu Thumbnails.");
+
+        string full = Path.GetFullPath(Path.Combine(fullDirectory, baseName + Path.GetExtension(current.PlannedFullPath)));
+        string metadata = Path.GetFullPath(Path.Combine(metadataDirectory, baseName + ".json"));
+        string thumbnail = Path.GetFullPath(Path.Combine(thumbnailDirectory, baseName + Path.GetExtension(current.PlannedThumbnailPath)));
+
+        // In Link mode the Full entry is a .lnk file. Check both forms so the
+        // reservation remains valid regardless of the target behavior.
+        string shortcut = full + ".lnk";
+        if (File.Exists(full) || File.Exists(shortcut) || File.Exists(metadata) || File.Exists(thumbnail))
+            return true;
+
+        string[] candidatePaths = { full, shortcut, metadata, thumbnail };
+
+        foreach (ImportItemRecord other in allItems)
+        {
+            if (string.Equals(other.Id, current.Id, StringComparison.Ordinal))
+                continue;
+            if (string.Equals(other.Status, "Skipped", StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            string[] otherPaths = GetPlannedSetPaths(other);
+            if (candidatePaths.Intersect(otherPaths, StringComparer.OrdinalIgnoreCase).Any())
+                return true;
+        }
+
+        return false;
+    }
+
+    private static string[] GetPlannedSetPaths(ImportItemRecord item)
+    {
+        var paths = new List<string>(4);
+
+        if (!string.IsNullOrWhiteSpace(item.PlannedFullPath))
+        {
+            string full = Path.GetFullPath(item.PlannedFullPath);
+            paths.Add(full);
+            paths.Add(full + ".lnk");
+        }
+
+        if (!string.IsNullOrWhiteSpace(item.PlannedMetadataPath))
+            paths.Add(Path.GetFullPath(item.PlannedMetadataPath));
+
+        if (!string.IsNullOrWhiteSpace(item.PlannedThumbnailPath))
+            paths.Add(Path.GetFullPath(item.PlannedThumbnailPath));
+
+        return paths.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
     }
 }
