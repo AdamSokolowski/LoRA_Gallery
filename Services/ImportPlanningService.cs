@@ -7,7 +7,7 @@ using System.Linq;
 
 namespace LoRA_Gallery.Services;
 
-/// <summary>Builds and persists an import plan. This service does not copy, move, or delete files.</summary>
+/// <summary>Builds and persists import plans without modifying source files.</summary>
 public sealed class ImportPlanningService
 {
     private static readonly HashSet<string> ImageExtensions = new(StringComparer.OrdinalIgnoreCase)
@@ -15,12 +15,11 @@ public sealed class ImportPlanningService
         ".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tif", ".tiff", ".avif"
     };
 
+    private sealed record SourceImage(string FilePath, string FullDirectory, string LoraRoot);
     private readonly ImportRepository _imports;
 
     public ImportPlanningService(ImportRepository imports)
-    {
-        _imports = imports ?? throw new ArgumentNullException(nameof(imports));
-    }
+        => _imports = imports ?? throw new ArgumentNullException(nameof(imports));
 
     public ImportPlanResult CreatePlan(ImportPlanOptions options)
     {
@@ -28,15 +27,16 @@ public sealed class ImportPlanningService
         ValidateOptions(options);
 
         string galleryRoot = Path.GetFullPath(options.GalleryPath);
-        string sourcePath = ResolvePrimarySourcePath(options);
-        string destinationRoot = ResolveDestinationRoot(options, galleryRoot);
-        string fullDirectory = Path.Combine(destinationRoot, "Full");
-        string metadataDirectory = Path.Combine(destinationRoot, "Metadata");
-        string thumbnailDirectory = Path.Combine(destinationRoot, "Thumbnails");
+        string sourceRoot = Path.GetFullPath(options.SourcePath);
+        List<SourceImage> sourceImages = EnumerateSourceImages(options, sourceRoot);
 
-        List<string> sourceFiles = EnumerateSourceFiles(options, sourcePath);
-        if (sourceFiles.Count == 0)
-            throw new InvalidOperationException("Nie znaleziono obsługiwanych plików graficznych w wybranym źródle.");
+        if (sourceImages.Count == 0)
+        {
+            string message = IsCivitai(options)
+                ? "Nie znaleziono obsługiwanych obrazów w archiwum Civitai. Wskaż katalog LoRA lub katalog archiwum zawierający podkatalogi Images/Full."
+                : "Nie znaleziono obsługiwanych plików graficznych w wybranym katalogu Local. Skanowane są pliki graficzne bezpośrednio w katalogu oraz w jego podkatalogach. Nie jest wymagany układ Images/Full.";
+            throw new InvalidOperationException(message);
+        }
 
         var job = new ImportJobRecord
         {
@@ -49,23 +49,43 @@ public sealed class ImportPlanningService
         var items = new List<ImportItemRecord>();
         var reservedDestinations = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (string sourceFile in sourceFiles)
+        foreach (SourceImage source in sourceImages)
         {
-            string baseName = Path.GetFileNameWithoutExtension(sourceFile);
-            string extension = Path.GetExtension(sourceFile);
-            string fullPath = Path.Combine(fullDirectory, baseName + extension);
-            string metadataPath = Path.Combine(metadataDirectory, baseName + ".json");
-            string thumbnailExtension = ResolveThumbnailExtension(options, sourcePath, sourceFile);
-            string thumbnailPath = Path.Combine(thumbnailDirectory, baseName + thumbnailExtension);
+            string baseName = Path.GetFileNameWithoutExtension(source.FilePath);
+            string extension = Path.GetExtension(source.FilePath);
+            string destinationRoot;
+
+            if (IsCivitai(options))
+            {
+                string relativeLoraPath = GetRelativeLoraPath(sourceRoot, source.LoraRoot);
+                destinationRoot = Path.Combine(galleryRoot, "Civitai Archive", relativeLoraPath, "Images");
+            }
+            else
+            {
+                string relative = string.IsNullOrWhiteSpace(options.DestinationRelativeRoot)
+                    ? Path.Combine("Local", "IMAGES_DB")
+                    : options.DestinationRelativeRoot;
+                destinationRoot = Path.GetFullPath(Path.Combine(galleryRoot, relative));
+                EnsureInsideRoot(galleryRoot, destinationRoot);
+            }
+
+            string fullPath = Path.Combine(destinationRoot, "Full", baseName + extension);
+            string metadataPath = Path.Combine(destinationRoot, "Metadata", baseName + ".json");
+            string thumbnailExtension = FindThumbnailExtension(source.FullDirectory, source.FilePath);
+            string thumbnailPath = Path.Combine(destinationRoot, "Thumbnails", baseName + thumbnailExtension);
 
             string[] destinations = { fullPath, metadataPath, thumbnailPath };
-            string? duplicatePath = destinations.FirstOrDefault(reservedDestinations.Contains);
-            foreach (string destination in destinations) reservedDestinations.Add(destination);
+            string? duplicatePath = destinations
+                .Select(Path.GetFullPath)
+                .FirstOrDefault(reservedDestinations.Contains);
+
+            foreach (string destination in destinations)
+                reservedDestinations.Add(Path.GetFullPath(destination));
 
             string? existingPath = destinations.FirstOrDefault(File.Exists);
             var item = new ImportItemRecord
             {
-                SourcePath = Path.GetFullPath(sourceFile),
+                SourcePath = Path.GetFullPath(source.FilePath),
                 PlannedBaseName = baseName,
                 PlannedFullPath = fullPath,
                 PlannedMetadataPath = metadataPath,
@@ -77,7 +97,7 @@ public sealed class ImportPlanningService
             {
                 item.Status = "Conflict";
                 item.IssueType = "DuplicateInBatch";
-                item.IssueDetails = $"Inny plik w tym zadaniu wskazuje tę samą ścieżkę docelową: {duplicatePath}";
+                item.IssueDetails = $"Inny element zadania rezerwuje tę samą ścieżkę docelową: {duplicatePath}";
             }
             else if (existingPath is not null)
             {
@@ -102,116 +122,185 @@ public sealed class ImportPlanningService
             !string.Equals(options.SourceType, "Civitai", StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException("SourceType musi mieć wartość Local albo Civitai.");
 
-        if (string.Equals(options.SourceType, "Local", StringComparison.OrdinalIgnoreCase))
-        {
-            if (!string.Equals(options.ImportMode, "Files", StringComparison.OrdinalIgnoreCase) &&
-                !string.Equals(options.ImportMode, "Directory", StringComparison.OrdinalIgnoreCase))
-                throw new ArgumentException("Dla Local ImportMode musi mieć wartość Files albo Directory.");
-
-            if (!string.Equals(options.TargetBehavior, "Move", StringComparison.OrdinalIgnoreCase) &&
-                !string.Equals(options.TargetBehavior, "Link", StringComparison.OrdinalIgnoreCase))
-                throw new ArgumentException("Dla Local TargetBehavior musi mieć wartość Move albo Link.");
-
-            if (string.Equals(options.ImportMode, "Files", StringComparison.OrdinalIgnoreCase))
-            {
-                var files = options.SourceFiles?.Where(p => !string.IsNullOrWhiteSpace(p)).ToList() ?? new List<string>();
-                if (files.Count == 0 && !string.IsNullOrWhiteSpace(options.SourcePath)) files.Add(options.SourcePath);
-                if (files.Count == 0) throw new ArgumentException("Wybierz co najmniej jeden plik do importu.");
-                foreach (string file in files)
-                    if (!File.Exists(file)) throw new FileNotFoundException("Nie znaleziono wybranego pliku.", file);
-            }
-            else if (string.IsNullOrWhiteSpace(options.SourcePath) || !Directory.Exists(options.SourcePath))
-            {
-                throw new DirectoryNotFoundException("Dla importu katalogu SourcePath musi wskazywać istniejący katalog.");
-            }
-        }
-        else
+        if (IsCivitai(options))
         {
             if (string.IsNullOrWhiteSpace(options.SourcePath) || !Directory.Exists(options.SourcePath))
-                throw new DirectoryNotFoundException("Dla Civitai SourcePath musi wskazywać istniejący katalog archiwum lub LoRA.");
+                throw new DirectoryNotFoundException("Wskaż istniejący katalog archiwum Civitai lub pojedynczej LoRA.");
             if (!string.Equals(options.ImportMode, "Archive", StringComparison.OrdinalIgnoreCase))
                 throw new ArgumentException("Dla Civitai ImportMode musi mieć wartość Archive.");
+            return;
+        }
+
+        if (!string.Equals(options.ImportMode, "Files", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(options.ImportMode, "Directory", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Dla Local ImportMode musi mieć wartość Files albo Directory.");
+
+        if (!string.Equals(options.TargetBehavior, "Move", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(options.TargetBehavior, "Link", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Dla Local TargetBehavior musi mieć wartość Move albo Link.");
+
+        if (string.Equals(options.ImportMode, "Files", StringComparison.OrdinalIgnoreCase))
+        {
+            var files = options.SourceFiles?.Where(p => !string.IsNullOrWhiteSpace(p)).ToList()
+                ?? new List<string>();
+            if (files.Count == 0 && !string.IsNullOrWhiteSpace(options.SourcePath))
+                files.Add(options.SourcePath);
+            if (files.Count == 0)
+                throw new ArgumentException("Wybierz co najmniej jeden plik do importu.");
+            foreach (string file in files)
+                if (!File.Exists(file))
+                    throw new FileNotFoundException("Nie znaleziono wybranego pliku.", file);
+        }
+        else if (string.IsNullOrWhiteSpace(options.SourcePath) || !Directory.Exists(options.SourcePath))
+        {
+            throw new DirectoryNotFoundException("Dla importu katalogu Local SourcePath musi wskazywać istniejący katalog.");
         }
 
         if (!string.IsNullOrWhiteSpace(options.DestinationRelativeRoot))
         {
             string relative = options.DestinationRelativeRoot;
-            if (Path.IsPathRooted(relative) || relative.Split(new[] { '/', '\\' }, StringSplitOptions.RemoveEmptyEntries).Any(p => p == ".."))
+            if (Path.IsPathRooted(relative) ||
+                relative.Split(new[] { '/', '\\' }, StringSplitOptions.RemoveEmptyEntries).Any(p => p == ".."))
                 throw new ArgumentException("DestinationRelativeRoot musi być bezpieczną ścieżką względną.");
         }
     }
 
-    private static string ResolvePrimarySourcePath(ImportPlanOptions options)
+    private static List<SourceImage> EnumerateSourceImages(ImportPlanOptions options, string sourceRoot)
     {
-        if (!string.IsNullOrWhiteSpace(options.SourcePath)) return Path.GetFullPath(options.SourcePath);
-        return Path.GetFullPath(options.SourceFiles.First());
-    }
-
-    private static string ResolveDestinationRoot(ImportPlanOptions options, string galleryRoot)
-    {
-        string relative = options.DestinationRelativeRoot ??
-            (string.Equals(options.SourceType, "Local", StringComparison.OrdinalIgnoreCase)
-                ? Path.Combine("Local", "IMAGES_DB")
-                : Path.Combine("Civitai Archive", "IMAGES_DB"));
-        string destination = Path.GetFullPath(Path.Combine(galleryRoot, relative));
-        string prefix = galleryRoot.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
-        if (!destination.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-            throw new ArgumentException("Ścieżka docelowa musi znajdować się wewnątrz GalleryPath.");
-        return destination;
-    }
-
-    private static List<string> EnumerateSourceFiles(ImportPlanOptions options, string sourcePath)
-    {
-        if (string.Equals(options.SourceType, "Local", StringComparison.OrdinalIgnoreCase) &&
-            string.Equals(options.ImportMode, "Files", StringComparison.OrdinalIgnoreCase))
+        if (!IsCivitai(options))
         {
-            IEnumerable<string> selected = options.SourceFiles?.Where(File.Exists) ?? Enumerable.Empty<string>();
-            if (!selected.Any() && File.Exists(sourcePath)) selected = new[] { sourcePath };
-            return selected.Where(IsSupportedImage).Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            IEnumerable<string> files;
+            if (string.Equals(options.ImportMode, "Files", StringComparison.OrdinalIgnoreCase))
+            {
+                files = options.SourceFiles?.Where(File.Exists) ?? Enumerable.Empty<string>();
+                if (!files.Any() && File.Exists(options.SourcePath))
+                    files = new[] { options.SourcePath };
+            }
+            else
+            {
+                files = Directory.EnumerateFiles(sourceRoot, "*",
+                    options.IncludeSubdirectories ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly);
+            }
+
+            return files.Where(IsSupportedImage)
+                .Select(Path.GetFullPath)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(p => p, StringComparer.OrdinalIgnoreCase)
+                .Select(p => new SourceImage(p, string.Empty, string.Empty))
+                .ToList();
         }
 
-        string scanRoot = sourcePath;
-        if (string.Equals(options.SourceType, "Civitai", StringComparison.OrdinalIgnoreCase))
-            scanRoot = ResolveCivitaiFullDirectory(sourcePath);
+        var fullDirectories = new List<(string FullDirectory, string LoraRoot)>();
 
-        SearchOption search = options.IncludeSubdirectories ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly;
-        return Directory.EnumerateFiles(scanRoot, "*", search)
-            .Where(IsSupportedImage).Select(Path.GetFullPath).OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ToList();
-    }
+        // The user may select the Full folder itself, a single LoRA folder,
+        // or the archive root containing many LoRA folders.
+        if (Path.GetFileName(sourceRoot).Equals("Full", StringComparison.OrdinalIgnoreCase))
+            AddFullDirectory(sourceRoot, sourceRoot, fullDirectories);
 
-    private static string ResolveCivitaiFullDirectory(string sourcePath)
-    {
-        string[] candidates =
+        foreach (string fullDirectory in Directory.EnumerateDirectories(sourceRoot, "Full", SearchOption.AllDirectories))
+            AddFullDirectory(fullDirectory, sourceRoot, fullDirectories);
+
+        var distinctDirectories = fullDirectories
+            .GroupBy(x => x.FullDirectory, StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.First())
+            .ToList();
+
+        var results = new List<SourceImage>();
+        foreach (var entry in distinctDirectories)
         {
-            Path.Combine(sourcePath, "IMAGES_DB", "Full"),
-            Path.Combine(sourcePath, "Images", "Full"),
-            Path.Combine(sourcePath, "Full")
-        };
-        string? match = candidates.FirstOrDefault(Directory.Exists);
-        if (match is null)
-            throw new DirectoryNotFoundException("Nie znaleziono katalogu Full. Wskaż katalog pojedynczej LoRA albo IMAGES_DB zawierający Full.");
-        return match;
-    }
-
-    private static string ResolveThumbnailExtension(ImportPlanOptions options, string sourcePath, string sourceFile)
-    {
-        if (!string.Equals(options.SourceType, "Civitai", StringComparison.OrdinalIgnoreCase)) return ".jpg";
-        string fullDirectory = ResolveCivitaiFullDirectory(sourcePath);
-        string relative = Path.GetRelativePath(fullDirectory, sourceFile);
-        string baseName = Path.GetFileNameWithoutExtension(relative);
-        string thumbnailRoot = Path.Combine(Directory.GetParent(fullDirectory)?.FullName ?? fullDirectory, "Thumbnails");
-        if (Directory.Exists(thumbnailRoot))
-        {
-            foreach (string ext in new[] { ".jpg", ".jpeg", ".png", ".webp" })
+            foreach (string file in Directory.EnumerateFiles(entry.FullDirectory, "*", SearchOption.AllDirectories)
+                         .Where(IsSupportedImage)
+                         .OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
             {
-                string candidate = Path.Combine(thumbnailRoot, Path.ChangeExtension(relative, ext));
-                if (File.Exists(candidate)) return ext;
-                candidate = Path.Combine(thumbnailRoot, baseName + ext);
-                if (File.Exists(candidate)) return ext;
+                results.Add(new SourceImage(Path.GetFullPath(file), entry.FullDirectory, entry.LoraRoot));
             }
         }
-        return Path.GetExtension(sourceFile);
+
+        return results
+            .GroupBy(x => x.FilePath, StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.First())
+            .OrderBy(x => x.FilePath, StringComparer.OrdinalIgnoreCase)
+            .ToList();
     }
+
+    private static void AddFullDirectory(
+        string fullDirectory,
+        string selectedRoot,
+        List<(string FullDirectory, string LoraRoot)> output)
+    {
+        string? parent = Directory.GetParent(fullDirectory)?.FullName;
+        if (parent is null)
+            return;
+
+        string parentName = Path.GetFileName(parent);
+        bool standardLayout =
+            parentName.Equals("Images", StringComparison.OrdinalIgnoreCase) ||
+            parentName.Equals("IMAGES_DB", StringComparison.OrdinalIgnoreCase);
+
+        // Also support legacy layout where Full is directly inside the selected folder.
+        bool legacyLayout = parent.Equals(selectedRoot, StringComparison.OrdinalIgnoreCase);
+        if (!standardLayout && !legacyLayout)
+            return;
+
+        string loraRoot = standardLayout
+            ? Directory.GetParent(parent)?.FullName ?? parent
+            : parent;
+
+        output.Add((Path.GetFullPath(fullDirectory), Path.GetFullPath(loraRoot)));
+    }
+
+    private static string GetRelativeLoraPath(string selectedRoot, string loraRoot)
+    {
+        string relative = Path.GetRelativePath(selectedRoot, loraRoot);
+
+        // When the user selected the individual LoRA directory, keep its folder name.
+        if (relative == "." || Path.IsPathRooted(relative) ||
+            relative.Split(new[] { '/', '\\' }, StringSplitOptions.RemoveEmptyEntries).Any(p => p == ".."))
+            relative = SanitizeFolderName(new DirectoryInfo(loraRoot).Name);
+
+        return relative;
+    }
+
+    private static string SanitizeFolderName(string name)
+    {
+        string safe = string.Concat(name.Select(ch =>
+            Path.GetInvalidFileNameChars().Contains(ch) ? '_' : ch));
+        return string.IsNullOrWhiteSpace(safe) ? "LoRA" : safe;
+    }
+
+    private static string FindThumbnailExtension(string fullDirectory, string sourceFile)
+    {
+        if (string.IsNullOrWhiteSpace(fullDirectory))
+            return ".jpg";
+
+        string relative = Path.GetRelativePath(fullDirectory, sourceFile);
+        string imagesDirectory = Directory.GetParent(fullDirectory)?.FullName ?? fullDirectory;
+        string thumbnailRoot = Path.Combine(imagesDirectory, "Thumbnails");
+
+        foreach (string extension in new[] { ".jpg", ".jpeg", ".png", ".webp", ".bmp" })
+        {
+            string candidate = Path.Combine(thumbnailRoot, Path.ChangeExtension(relative, extension));
+            if (File.Exists(candidate))
+                return extension;
+        }
+
+        // CreateThumbnail always writes JPEG data. Use a matching extension when
+        // no archive thumbnail exists, rather than labeling JPEG bytes as PNG/WebP.
+        return ".jpg";
+    }
+
+    private static void EnsureInsideRoot(string root, string destination)
+    {
+        string normalizedRoot = Path.GetFullPath(root).TrimEnd(
+            Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        string normalizedDestination = Path.GetFullPath(destination);
+
+        if (!normalizedDestination.StartsWith(normalizedRoot, StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Ścieżka docelowa musi znajdować się wewnątrz GalleryPath.");
+    }
+
+    private static bool IsCivitai(ImportPlanOptions options)
+        => string.Equals(options.SourceType, "Civitai", StringComparison.OrdinalIgnoreCase);
 
     private static bool IsSupportedImage(string path) => ImageExtensions.Contains(Path.GetExtension(path));
 }

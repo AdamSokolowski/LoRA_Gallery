@@ -10,20 +10,18 @@ using System.Windows.Media.Imaging;
 
 namespace LoRA_Gallery.Services;
 
-/// <summary>
-/// Executes persisted import plans. Replace decisions are applied to the complete
-/// Full/Metadata/Thumbnail set using backups, so a failed commit can restore the old set.
-/// </summary>
+/// <summary>Executes persisted import plans and returns a detailed outcome.</summary>
 public sealed class ImportExecutionService
 {
     private readonly ImportRepository _imports;
 
     public ImportExecutionService(ImportRepository imports)
-    {
-        _imports = imports ?? throw new ArgumentNullException(nameof(imports));
-    }
+        => _imports = imports ?? throw new ArgumentNullException(nameof(imports));
 
-    public int ExecuteJob(string jobId)
+    // Keep the original API for any existing callers.
+    public int ExecuteJob(string jobId) => ExecuteJobDetailed(jobId).ImportedCount;
+
+    public ImportExecutionResult ExecuteJobDetailed(string jobId)
     {
         if (string.IsNullOrWhiteSpace(jobId))
             throw new ArgumentException("JobId nie może być pusty.", nameof(jobId));
@@ -33,6 +31,8 @@ public sealed class ImportExecutionService
         IReadOnlyList<ImportItemRecord> items = _imports.GetItems(jobId);
 
         int succeeded = 0, failed = 0, skipped = 0;
+        var errors = new List<string>();
+
         job.Status = "Running";
         job.Summary = "Import w toku.";
         _imports.UpdateJob(job);
@@ -59,19 +59,29 @@ public sealed class ImportExecutionService
             {
                 item.Status = "Failed";
                 item.IssueType = "ExecutionFailed";
-                item.IssueDetails = ex.Message;
+                item.IssueDetails = ex.ToString();
                 item.UpdatedAtUtc = DateTime.UtcNow;
                 _imports.UpdateItem(item);
                 failed++;
+                errors.Add($"{Path.GetFileName(item.SourcePath)}: {ex.Message}");
             }
         }
 
-        string finalStatus = failed == 0
-            ? (skipped > 0 ? "CompletedWithWarnings" : "Completed")
-            : "CompletedWithErrors";
+        string finalStatus = failed > 0
+            ? "CompletedWithErrors"
+            : skipped > 0 ? "CompletedWithWarnings" : "Completed";
         string summary = $"Zakończono: {succeeded}; błędy: {failed}; pominięte (konflikty lub wcześniejszy status): {skipped}.";
         _imports.FinishJob(jobId, finalStatus, summary);
-        return succeeded;
+
+        return new ImportExecutionResult
+        {
+            ImportedCount = succeeded,
+            FailedCount = failed,
+            SkippedCount = skipped,
+            FinalStatus = finalStatus,
+            Summary = summary,
+            Errors = errors
+        };
     }
 
     private static void ExecuteItem(ImportJobRecord job, ImportItemRecord item)
@@ -94,25 +104,40 @@ public sealed class ImportExecutionService
         if (!replace)
             EnsureNoCollisions(destinations);
 
-        string fullDir = Path.GetDirectoryName(full) ?? throw new InvalidOperationException("Brak katalogu Full.");
-        string metadataDir = Path.GetDirectoryName(metadata) ?? throw new InvalidOperationException("Brak katalogu Metadata.");
-        string thumbnailDir = Path.GetDirectoryName(thumbnail) ?? throw new InvalidOperationException("Brak katalogu Thumbnails.");
-        string staging = Path.Combine(Path.GetDirectoryName(fullDir) ?? fullDir, ".import-staging-" + Guid.NewGuid().ToString("N"));
-        string backup = Path.Combine(staging, "backup");
-        Directory.CreateDirectory(staging);
+        string fullDirectory = Path.GetDirectoryName(full) ?? throw new InvalidOperationException("Brak katalogu Full.");
+        string metadataDirectory = Path.GetDirectoryName(metadata) ?? throw new InvalidOperationException("Brak katalogu Metadata.");
+        string thumbnailDirectory = Path.GetDirectoryName(thumbnail) ?? throw new InvalidOperationException("Brak katalogu Thumbnails.");
 
-        string stagedFull = Path.Combine(staging, Path.GetFileName(full));
-        string stagedMetadata = Path.Combine(staging, Path.GetFileName(metadata));
-        string stagedThumbnail = Path.Combine(staging, Path.GetFileName(thumbnail));
+        string staging = Path.Combine(Directory.GetParent(fullDirectory)?.FullName ?? fullDirectory,
+            ".import-staging-" + Guid.NewGuid().ToString("N"));
+        string backup = Path.Combine(staging, "backup");
+
+        // Keep the three members of an image set in separate staging folders.
+        // Full and generated thumbnails can have the same base name AND extension
+        // (for example image_023.jpeg), so a flat staging directory causes a
+        // CreateNew collision before anything is committed to the destination.
+        string stagedFullDirectory = Path.Combine(staging, "Full");
+        string stagedMetadataDirectory = Path.Combine(staging, "Metadata");
+        string stagedThumbnailDirectory = Path.Combine(staging, "Thumbnails");
+        Directory.CreateDirectory(stagedFullDirectory);
+        Directory.CreateDirectory(stagedMetadataDirectory);
+        Directory.CreateDirectory(stagedThumbnailDirectory);
+
+        string stagedFull = Path.Combine(stagedFullDirectory, Path.GetFileName(full));
+        string stagedMetadata = Path.Combine(stagedMetadataDirectory, Path.GetFileName(metadata));
+        string stagedThumbnail = Path.Combine(stagedThumbnailDirectory, Path.GetFileName(thumbnail));
         string stagedShortcut = stagedFull + ".lnk";
 
         var backedUp = new List<(string Original, string Backup)>();
         var committed = new List<string>();
+        bool succeeded = false;
 
         try
         {
-            if (linkMode) CreateWindowsShortcut(source, stagedShortcut);
-            else File.Copy(source, stagedFull, overwrite: false);
+            if (linkMode)
+                CreateWindowsShortcut(source, stagedShortcut);
+            else
+                File.Copy(source, stagedFull, overwrite: false);
 
             if (local)
             {
@@ -126,19 +151,20 @@ public sealed class ImportExecutionService
                     CreateThumbnail(source, stagedThumbnail);
             }
 
-            Directory.CreateDirectory(fullDir);
-            Directory.CreateDirectory(metadataDir);
-            Directory.CreateDirectory(thumbnailDir);
+            Directory.CreateDirectory(fullDirectory);
+            Directory.CreateDirectory(metadataDirectory);
+            Directory.CreateDirectory(thumbnailDirectory);
 
-            // Move existing members of the set aside before installing any new member.
-            // If only some companions exist, those are backed up too; unrelated files are untouched.
             if (replace)
             {
                 Directory.CreateDirectory(backup);
                 foreach (string destination in destinations)
                 {
-                    if (!File.Exists(destination)) continue;
-                    string backupPath = Path.Combine(backup, backedUp.Count.ToString("D2") + "_" + Path.GetFileName(destination));
+                    if (!File.Exists(destination))
+                        continue;
+
+                    string backupPath = Path.Combine(backup,
+                        backedUp.Count.ToString("D2") + "_" + Path.GetFileName(destination));
                     File.Move(destination, backupPath);
                     backedUp.Add((destination, backupPath));
                 }
@@ -164,27 +190,32 @@ public sealed class ImportExecutionService
             File.Move(stagedThumbnail, thumbnail);
             committed.Add(thumbnail);
 
-            // Source deletion is the final operation for Move mode.
+            // Move mode is Local-only. Civitai source files are never modified.
             if (moveSource)
                 File.Delete(source);
 
-            itemResolutionNoOp(item: item);
+            succeeded = true;
         }
         catch
         {
             foreach (string path in committed)
                 TryDelete(path);
 
-            // Restore the original set exactly as it was before this execution.
             foreach ((string original, string backupPath) in backedUp.AsEnumerable().Reverse())
             {
                 try
                 {
-                    if (File.Exists(original)) File.Delete(original);
-                    if (File.Exists(backupPath)) File.Move(backupPath, original);
+                    if (File.Exists(original))
+                        File.Delete(original);
+                    if (File.Exists(backupPath))
+                        File.Move(backupPath, original);
                 }
-                catch { /* Preserve remaining backup for manual recovery. */ }
+                catch
+                {
+                    // Preserve any remaining backup for manual recovery.
+                }
             }
+
             throw;
         }
         finally
@@ -193,19 +224,13 @@ public sealed class ImportExecutionService
             {
                 if (Directory.Exists(staging))
                 {
-                    // If restoration failed, retain backup rather than deleting the only copy.
-                    if (!Directory.Exists(backup) || !Directory.EnumerateFiles(backup).Any())
+                    if (succeeded || !Directory.Exists(backup) ||
+                        !Directory.EnumerateFiles(backup, "*", SearchOption.AllDirectories).Any())
                         Directory.Delete(staging, recursive: true);
                 }
             }
             catch { }
         }
-    }
-
-    private static void itemResolutionNoOp(ImportItemRecord item)
-    {
-        // Resolution is intentionally retained in the database for audit/history.
-        _ = item;
     }
 
     private static string RequirePath(string? path, string propertyName)
@@ -222,29 +247,75 @@ public sealed class ImportExecutionService
             throw new IOException($"Plik docelowy już istnieje: {existing}");
     }
 
+    private static string GetCivitaiCompanionPath(string source, string companionDirectory, string extension)
+    {
+        string? fullDirectory = Directory.GetParent(source)?.FullName;
+        if (fullDirectory is null)
+            return string.Empty;
+
+        string? imagesDirectory = Directory.GetParent(fullDirectory)?.FullName;
+        if (imagesDirectory is null)
+            return string.Empty;
+
+        string relative = Path.GetRelativePath(fullDirectory, source);
+        string relativeCompanion = Path.ChangeExtension(relative, extension);
+        return Path.Combine(imagesDirectory, companionDirectory, relativeCompanion);
+    }
+
     private static void CopyCivitaiMetadata(string source, string destination)
     {
-        string? fullDir = Directory.GetParent(source)?.FullName;
-        string metadataDir = fullDir is null ? string.Empty :
-            Path.Combine(Directory.GetParent(fullDir)?.FullName ?? fullDir, "Metadata");
-        string candidate = Path.Combine(metadataDir, Path.GetFileNameWithoutExtension(source) + ".json");
-        if (File.Exists(candidate)) File.Copy(candidate, destination, false);
-        else File.WriteAllText(destination, "{}");
+        string candidate = GetCivitaiCompanionPath(source, "Metadata", ".json");
+        if (!string.IsNullOrEmpty(candidate) && File.Exists(candidate))
+        {
+            File.Copy(candidate, destination, overwrite: false);
+            return;
+        }
+
+        // Compatibility fallback for older archives where companion files are flat.
+        string? fullDirectory = Directory.GetParent(source)?.FullName;
+        string? imagesDirectory = fullDirectory is null ? null : Directory.GetParent(fullDirectory)?.FullName;
+        string fallback = Path.Combine(imagesDirectory ?? string.Empty, "Metadata",
+            Path.GetFileNameWithoutExtension(source) + ".json");
+
+        if (File.Exists(fallback))
+            File.Copy(fallback, destination, overwrite: false);
+        else
+            File.WriteAllText(destination, "{}");
     }
 
     private static bool TryCopyCivitaiThumbnail(string source, string destination)
     {
-        string? fullDir = Directory.GetParent(source)?.FullName;
-        if (fullDir is null) return false;
-        string thumbnailDir = Path.Combine(Directory.GetParent(fullDir)?.FullName ?? fullDir, "Thumbnails");
-        string name = Path.GetFileNameWithoutExtension(source);
-        foreach (string ext in new[] { ".jpg", ".jpeg", ".png", ".webp", ".bmp" })
+        string? fullDirectory = Directory.GetParent(source)?.FullName;
+        string? imagesDirectory = fullDirectory is null ? null : Directory.GetParent(fullDirectory)?.FullName;
+        if (imagesDirectory is null)
+            return false;
+
+        string relative = Path.GetRelativePath(fullDirectory!, source);
+        string relativeWithoutExtension = Path.ChangeExtension(relative, null) ?? relative;
+
+        foreach (string extension in new[] { ".jpg", ".jpeg", ".png", ".webp", ".bmp" })
         {
-            string candidate = Path.Combine(thumbnailDir, name + ext);
-            if (!File.Exists(candidate)) continue;
-            File.Copy(candidate, destination, false);
+            string candidate = Path.Combine(imagesDirectory, "Thumbnails",
+                Path.ChangeExtension(relativeWithoutExtension, extension));
+            if (File.Exists(candidate))
+            {
+                File.Copy(candidate, destination, overwrite: false);
+                return true;
+            }
+        }
+
+        // Compatibility fallback for flat thumbnail directories.
+        string baseName = Path.GetFileNameWithoutExtension(source);
+        foreach (string extension in new[] { ".jpg", ".jpeg", ".png", ".webp", ".bmp" })
+        {
+            string candidate = Path.Combine(imagesDirectory, "Thumbnails", baseName + extension);
+            if (!File.Exists(candidate))
+                continue;
+
+            File.Copy(candidate, destination, overwrite: false);
             return true;
         }
+
         return false;
     }
 
@@ -295,8 +366,10 @@ public sealed class ImportExecutionService
         }
         finally
         {
-            if (shortcut is not null && Marshal.IsComObject(shortcut)) Marshal.FinalReleaseComObject(shortcut);
-            if (shell is not null && Marshal.IsComObject(shell)) Marshal.FinalReleaseComObject(shell);
+            if (shortcut is not null && Marshal.IsComObject(shortcut))
+                Marshal.FinalReleaseComObject(shortcut);
+            if (shell is not null && Marshal.IsComObject(shell))
+                Marshal.FinalReleaseComObject(shell);
         }
     }
 

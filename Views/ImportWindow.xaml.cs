@@ -4,6 +4,7 @@ using Microsoft.Win32;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -25,14 +26,18 @@ public partial class ImportWindow : Window
         _planning = planning ?? throw new ArgumentNullException(nameof(planning));
         _conflicts = conflicts ?? throw new ArgumentNullException(nameof(conflicts));
         _execution = execution ?? throw new ArgumentNullException(nameof(execution));
-        _galleryPath = string.IsNullOrWhiteSpace(galleryPath) ? throw new ArgumentException("Gallery path is required.", nameof(galleryPath)) : galleryPath;
+        _galleryPath = string.IsNullOrWhiteSpace(galleryPath)
+            ? throw new ArgumentException("Gallery path is required.", nameof(galleryPath))
+            : galleryPath;
         Owner = owner;
         DestinationText.Text = _galleryPath;
         UpdateModeControls();
     }
 
     private string SourceType => SourceTypeCombo.SelectedIndex == 1 ? "Civitai" : "Local";
-    private string ImportMode => SourceType == "Civitai" ? "Archive" : ImportModeCombo.SelectedIndex == 0 ? "Files" : "Directory";
+    private string ImportMode => SourceType == "Civitai"
+        ? "Archive"
+        : ImportModeCombo.SelectedIndex == 0 ? "Files" : "Directory";
 
     private void SourceTypeCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -57,7 +62,12 @@ public partial class ImportWindow : Window
     {
         if (SourceType == "Civitai" || ImportMode == "Directory")
         {
-            var dialog = new OpenFolderDialog { Title = SourceType == "Civitai" ? "Select Civitai Archive or LoRA folder" : "Select image folder" };
+            var dialog = new OpenFolderDialog
+            {
+                Title = SourceType == "Civitai"
+                    ? "Select Civitai archive root or a single LoRA folder"
+                    : "Select image folder"
+            };
             if (dialog.ShowDialog(this) != true) return;
             _selectedFiles.Clear();
             SourcePathText.Text = dialog.FolderName;
@@ -77,7 +87,8 @@ public partial class ImportWindow : Window
         _selectedFiles.AddRange(picker.FileNames);
         SourcePathText.Text = _selectedFiles.Count == 1 ? _selectedFiles[0] : $"{_selectedFiles.Count} selected files";
         SelectionSummaryText.Text = string.Join(Environment.NewLine, _selectedFiles.Take(5));
-        if (_selectedFiles.Count > 5) SelectionSummaryText.Text += Environment.NewLine + $"…and {_selectedFiles.Count - 5} more";
+        if (_selectedFiles.Count > 5)
+            SelectionSummaryText.Text += Environment.NewLine + $"…and {_selectedFiles.Count - 5} more";
     }
 
     private async void StartImportButton_Click(object sender, RoutedEventArgs e)
@@ -90,16 +101,21 @@ public partial class ImportWindow : Window
 
         StartImportButton.IsEnabled = false;
         BrowseButton.IsEnabled = false;
+
         try
         {
             var options = new ImportPlanOptions
             {
                 SourceType = SourceType,
                 ImportMode = ImportMode,
-                SourcePath = SourceType == "Local" && ImportMode == "Files" ? _selectedFiles.FirstOrDefault() ?? "" : SourcePathText.Text,
+                SourcePath = SourceType == "Local" && ImportMode == "Files"
+                    ? _selectedFiles.FirstOrDefault() ?? ""
+                    : SourcePathText.Text,
                 SourceFiles = _selectedFiles.ToArray(),
                 GalleryPath = _galleryPath,
-                TargetBehavior = SourceType == "Local" ? (TargetBehaviorCombo.SelectedIndex == 0 ? "Move" : "Link") : null,
+                TargetBehavior = SourceType == "Local"
+                    ? (TargetBehaviorCombo.SelectedIndex == 0 ? "Move" : "Link")
+                    : null,
                 IncludeSubdirectories = true
             };
 
@@ -121,10 +137,31 @@ public partial class ImportWindow : Window
             }
 
             StatusText.Text = "Import in progress…";
-            int completed = await Task.Run(() => _execution.ExecuteJob(plan.Job.Id));
-            StatusText.Text = $"Import finished. Successfully imported: {completed}.";
-            MessageBox.Show(this, $"Import finished. Successfully imported: {completed}.\n\nJob ID: {plan.Job.Id}",
-                "Import completed", MessageBoxButton.OK, MessageBoxImage.Information);
+            ImportExecutionResult result = await Task.Run(() => _execution.ExecuteJobDetailed(plan.Job.Id));
+            StatusText.Text = result.Summary;
+
+            var report = new StringBuilder()
+                .AppendLine($"Imported: {result.ImportedCount}")
+                .AppendLine($"Failed: {result.FailedCount}")
+                .AppendLine($"Skipped: {result.SkippedCount}")
+                .AppendLine($"Status: {result.FinalStatus}")
+                .AppendLine()
+                .AppendLine($"Job ID: {plan.Job.Id}");
+
+            if (result.Errors.Count > 0)
+            {
+                report.AppendLine().AppendLine("Errors:");
+                foreach (string error in result.Errors.Take(20))
+                    report.AppendLine("• " + error);
+                if (result.Errors.Count > 20)
+                    report.AppendLine($"…and {result.Errors.Count - 20} more errors.");
+            }
+
+            MessageBox.Show(this, report.ToString(),
+                result.FailedCount > 0 ? "Import completed with errors" :
+                result.SkippedCount > 0 ? "Import completed with warnings" : "Import completed",
+                MessageBoxButton.OK,
+                result.FailedCount > 0 ? MessageBoxImage.Warning : MessageBoxImage.Information);
         }
         catch (Exception ex)
         {
