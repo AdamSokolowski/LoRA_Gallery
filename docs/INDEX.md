@@ -4,7 +4,8 @@ Read this file and Project State first. Follow only the links relevant to the ta
 
 ## Start and project state
 - [Project overview](00-overview/PROJECT_OVERVIEW.md)
-- [Project state and next task](00-overview/PROJECT_STATE.md)
+- [Project state and active branch](00-overview/PROJECT_STATE.md)
+- [Branch policy](00-overview/BRANCH_POLICY.md)
 - [Roadmap](00-overview/ROADMAP.md)
 - [Documentation model](00-overview/DOCUMENTATION_MODEL.md)
 

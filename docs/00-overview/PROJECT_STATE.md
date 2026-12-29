@@ -1,8 +1,27 @@
 # Project State
 
-> Source inspection date: 2026-12-29. Repository: AdamSokolowski/LoRA_Gallery, branch main.
-> Inspected HEAD: 9ec2ff332d1e0f66a87c35093dd1de8d0b1566e4.
-> Re-read current branch before implementation; this is a point-in-time snapshot.
+> Documentation update: 2026-12-30.
+> Repository: AdamSokolowski/LoRA_Gallery.
+> Current main HEAD: 9ea95307b845a11cd639833a3db79f04da41818d.
+> Application source last inspected at: 9ec2ff332d1e0f66a87c35093dd1de8d0b1566e4.
+> Re-read the active branch before implementation; this is a point-in-time snapshot.
+
+## Branch selection
+
+| Field | Value |
+|---|---|
+| Stable/integration branch | `main` |
+| Active working branch | `main` |
+| Active branch purpose | Documentation baseline; no feature implementation currently in progress |
+| Active branch HEAD | `9ea95307b845a11cd639833a3db79f04da41818d` |
+| Planned next feature branch | `feature/stage-6.12-civitai-metadata` |
+| Planned branch base | Latest `main` at the time the feature branch is created |
+| Planned feature branch status | Not created yet |
+| Next implementation Stage | Stage 6.12 |
+
+**Important:** Until the Stage 6.12 feature branch is actually created, use `main` as the active source branch. Once created, update this section in the new branch's `PROJECT_STATE.md` and use that branch for all Stage 6.12 implementation commits. Do not infer that the planned branch already exists.
+
+Branch selection procedure: [Branch Policy](BRANCH_POLICY.md).
 
 ## Current development area
 
@@ -17,7 +36,7 @@
 | Stage 6.8 | Build previously reported successful and changes pushed | Owner confirmation |
 | Local import | Tested successfully in a later round | Owner confirmation; detailed scenario/result should be copied into test record |
 | Latest reported Civitai Archive run | Test failed | safetensors did not reach ComfyUI; JSON was image_001.json instead of image_001.jpeg.json |
-| Inspected HEAD | Build/test not confirmed | Static source inspection only |
+| Inspected application source HEAD | Build/test not confirmed | Static source inspection only |
 
 A prior successful build does not verify the current HEAD. Historical Stage notes are not substitutes for repeatable test evidence.
 
@@ -50,13 +69,15 @@ A prior successful build does not verify the current HEAD. Historical Stage note
 
 ## Next work
 
-1. Correct Civitai destination JSON naming end-to-end.
-2. Add Civitai safetensors + sidecar copy to the configured ComfyUI directory, including Base Model subfolder mapping.
-3. Test archive roots containing multiple LoRAs, optional Full, model-file conflicts, and source immutability.
-4. Resolve the schema/gallery contract for Full-absent items.
-5. Integrate successful imports with the Images index.
-6. Re-run the relevant build and regression scenarios on the current branch.
+1. Create `feature/stage-6.12-civitai-metadata` from the latest `main`.
+2. Update the branch selection fields in PROJECT_STATE.md on that feature branch.
+3. Correct Civitai destination JSON naming end-to-end.
+4. Add Civitai safetensors + sidecar copy to the configured ComfyUI directory, including Base Model subfolder mapping.
+5. Test archive roots containing multiple LoRAs, optional Full, model-file conflicts, and source immutability.
+6. Resolve the schema/gallery contract for Full-absent items.
+7. Integrate successful imports with the Images index.
+8. Re-run the relevant build and regression scenarios on the current active branch.
 
 ## Update rule
 
-After each meaningful milestone, record branch/commit, changed files, owner-reported build outcome, test IDs and actual outcomes, unresolved issues, and the next action. Do not mark code as verified merely because it was generated or committed.
+After each meaningful milestone, record active branch, base branch, current HEAD, changed files, owner-reported build outcome, test IDs and actual outcomes, unresolved issues, and the next action. Do not mark code as verified merely because it was generated or committed. After an accepted merge, reconcile the branch metadata on main.
