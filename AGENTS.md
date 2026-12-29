@@ -18,16 +18,16 @@ Do not load the entire documentation tree by default. Follow only the links rele
 
 ## Branch selection and safety
 
-- The active working branch is explicitly recorded in docs/00-overview/PROJECT_STATE.md.
-- Never assume that main is the active implementation branch.
-- Before every task, query the repository's current branch refs and verify that the recorded active branch exists. Read source files from that exact branch/ref.
-- If the task is a new implementation Stage and no active feature branch is recorded, create a feature branch from the latest agreed base branch as described in docs/00-overview/BRANCH_POLICY.md.
-- Do not implement Stage changes directly on main. Keep main as the stable integration branch.
-- Do not silently switch branches. When moving work to another branch, update PROJECT_STATE.md on the new branch with its purpose, base branch, starting commit, current HEAD, and status.
-- Commits for a task belong on its active working branch. Do not copy unmerged feature code or mark it as integrated on main.
+- Branch roles are fixed: `main` is production, `dev` is development integration, and `feature/*`, `fix/*`, and `docs/*` are task branches.
+- Every feature/fix/docs PR targets `dev`; never target `main` from a task branch.
+- Only `dev` may be the source of a PR/merge into `main`. Production promotion requires an owner-authorized PR from `dev` to `main`.
+- Do not push task implementation directly to main, and do not bypass the merge path using cherry-picks or direct ref updates.
+- Before every task, query current GitHub refs and verify the active branch recorded in docs/00-overview/PROJECT_STATE.md. Read source files from that exact branch/ref.
+- Create new feature/fix/docs branches from the latest `dev`, not main. Check whether a suitable task branch already exists before creating one.
+- Do not silently switch branches. Update PROJECT_STATE.md on the selected task branch with its purpose, base branch, starting commit, current HEAD, and status.
 - Before updating a branch ref, fetch its latest HEAD and use an expected-SHA/lease check. If the branch moved, stop and inspect the new commits; do not force-push over them.
-- After an accepted merge, update PROJECT_STATE.md on main to identify main as the active branch (unless the owner has explicitly selected another ongoing task/branch).
-- If the owner explicitly asks to work on main, confirm the instruction in the task context and still record the exception in PROJECT_STATE.md.
+- After a task PR is merged, update Project State on dev. After a dev-to-main production PR is merged, update Project State on main.
+- See docs/00-overview/BRANCH_POLICY.md for the full mandatory workflow.
 
 ## Source-of-truth hierarchy
 
