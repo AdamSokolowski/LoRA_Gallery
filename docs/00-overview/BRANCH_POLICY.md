@@ -2,13 +2,34 @@
 
 ## Purpose
 
-This policy makes the source branch explicit so work can resume safely after a context reset. The selected branch is recorded in [Project State](PROJECT_STATE.md); the project instructions require checking that record and the repository refs before every task.
+This policy defines the repository's production, development, and task branches. It is mandatory for every code and documentation task. The active task branch is recorded in [Project State](PROJECT_STATE.md); always verify the actual GitHub refs and HEAD before working.
 
 ## Branch roles
 
-- `main` is the stable integration branch. Do not place in-progress Stage implementation directly on main.
-- A feature branch is the active working branch for one coherent Stage or feature.
-- A short-lived fix may remain on its owning feature branch until that Stage is ready for review; do not create a new branch for every tiny correction unless the owner asks for it.
+- `main` is the **production branch**. It contains only the version accepted for production.
+- `dev` is the **development integration branch**. All completed feature and fix branches are merged into `dev`.
+- `feature/*` branches contain feature or Stage implementation work and are created from the latest `dev`.
+- `fix/*` branches contain focused bug fixes and are created from the latest `dev`, unless the fix is tightly coupled to an active feature and the owner explicitly chooses that feature branch.
+- Optional `docs/*` branches contain standalone documentation work and target `dev` like feature branches.
+
+## Mandatory merge flow
+
+```text
+feature/* ──┐
+fix/* ──────┼──> dev ───> main
+docs/* ─────┘
+```
+
+Rules:
+
+1. Feature, fix, and docs branches target **dev**, never main.
+2. The only permitted source branch for a merge into **main** is **dev**.
+3. Never create a Pull Request from a feature, fix, or docs branch directly to main.
+4. Production promotion is performed by a Pull Request from `dev` to `main`, after the owner accepts the integrated changes and the required build/tests pass.
+5. Do not merge a feature branch into main, even if it appears independently ready.
+6. Do not push implementation work directly to main. Main is updated only through the dev-to-main integration path.
+7. Do not bypass this flow with cherry-picks or direct ref updates that effectively place feature/fix commits on main outside the dev integration path.
+8. If GitHub branch protection/rulesets are available, configure them to require PRs and restrict main's allowed merge source/process accordingly. Documentation alone does not enforce GitHub permissions.
 
 ## Naming
 
@@ -16,49 +37,38 @@ Use lowercase, slash-separated names:
 
 - `feature/stage-6.12-civitai-metadata`
 - `feature/stage-6.13-safetensors-transfer`
-- `fix/<area>-<short-description>`
-- `docs/<short-description>`
+- `fix/import-thumbnail-staging`
+- `docs/branch-policy`
 
-## Starting a Stage
+## Starting a task
 
-1. Read AGENTS.md, docs/INDEX.md, and PROJECT_STATE.md from main.
-2. Fetch the latest main ref and record its SHA as the feature branch base.
-3. Check whether a branch for that Stage already exists. Reuse it if it is the active branch and still belongs to the task; do not create duplicate branches casually.
-4. If it does not exist, create it from the latest approved base branch.
-5. Read PROJECT_STATE.md from the new branch and update:
-   - stable/integration branch;
-   - active working branch;
-   - branch purpose;
-   - base branch and starting commit;
-   - current branch HEAD;
-   - Stage/task ID;
-   - branch status (Active, Ready for review, Merged, Abandoned).
-6. Commit code and documentation changes to that branch.
-7. Keep the Project State update on the same feature branch so its working context travels with the code.
+1. Read `AGENTS.md`, `docs/INDEX.md`, `PROJECT_STATE.md`, and this policy.
+2. Query GitHub for current refs and HEADs of `main` and `dev`.
+3. For a new feature/fix/docs task, create its branch from the latest `dev`, not main.
+4. Check for an existing task branch before creating a duplicate. Reuse it only when it is clearly the active branch for the same task.
+5. Record the task branch, base branch and starting SHA, current HEAD, task ID, and status in `PROJECT_STATE.md` on the task branch.
+6. Make all task commits on that task branch.
 
-## Switching or resuming a task
+## Resuming or switching work
 
-Before resuming:
-1. Query the repository's current branches/refs.
-2. Read the branch selection table in Project State.
-3. Confirm that the recorded active branch exists.
-4. Fetch its latest HEAD and inspect changes made since the recorded commit.
-5. Read code and docs from that branch, not from main or an old local ZIP.
+Before resuming, query the current branch refs and inspect the active task branch's latest HEAD. Read source and documentation from that exact ref. Never infer the active branch from an old conversation or from a planned branch name.
 
-If the owner changes the active task, update Project State to the new active branch. If the task is paused, record it as paused and identify its last commit and next action.
+If the owner changes the active task, update Project State on the newly selected branch. Record paused work, its last commit, and next action before switching away when practical.
 
-## Finishing and merging
+## Completing and integrating a task
 
-1. Complete code review and update affected requirements, ADRs, module docs, Stage docs, and test scenarios.
+1. Update affected requirements, ADRs, module documentation, Stage notes, and test scenarios on the task branch.
 2. Report the exact branch and commit for the owner's build and tests.
-3. After the owner accepts the build/tests, prepare a Pull Request or merge as explicitly instructed.
-4. Do not update main by force. Use a compare-and-swap/expected-SHA update; if main has advanced, inspect and reconcile first.
-5. After merge, update Project State on main: active branch becomes main (unless another task is already active), record the merge commit, and mark the feature branch as Merged.
-6. The feature branch can be retained for history or deleted only with the owner's approval.
+3. After the owner accepts the changes, create a PR from the task branch into `dev`.
+4. Merge the PR into `dev` only after review and required checks.
+5. Verify the integrated state on `dev`; resolve integration regressions there.
+6. Production promotion is a separate PR from `dev` into `main`. Do this only when the owner authorizes a production release and the integrated build/tests are accepted.
+7. After production merge, record the merge commit and release verification in Project State on main.
+8. Keep or delete task branches according to the owner's preference; never delete without approval.
 
-## Current selection
+## Current branch state
 
-As recorded on 2026-12-30 in Project State:
-- Active branch: `main`.
-- Next planned feature branch: `feature/stage-6.12-civitai-metadata`.
-- The planned feature branch has not yet been created.
+- `main`: production branch.
+- `dev`: development integration branch.
+- Active task branch: none selected yet; the next Stage 6 task branch must be created from `dev`.
+- Do not assume a Stage 6.12 branch exists until GitHub confirms it.
