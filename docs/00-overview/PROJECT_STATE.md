@@ -2,9 +2,8 @@
 
 > Documentation update: 2026-12-30.
 > Repository: AdamSokolowski/LoRA_Gallery.
-> Current main HEAD: 9ea95307b845a11cd639833a3db79f04da41818d.
 > Application source last inspected at: 9ec2ff332d1e0f66a87c35093dd1de8d0b1566e4.
-> Re-read the active branch before implementation; this is a point-in-time snapshot.
+> Resolve the current branch HEAD from GitHub at task start; do not treat a documentation commit hash as an application source baseline.
 
 ## Branch selection
 
@@ -13,7 +12,7 @@
 | Stable/integration branch | `main` |
 | Active working branch | `main` |
 | Active branch purpose | Documentation baseline; no feature implementation currently in progress |
-| Active branch HEAD | `9ea95307b845a11cd639833a3db79f04da41818d` |
+| Active branch HEAD | Resolve from current GitHub ref at task start |
 | Planned next feature branch | `feature/stage-6.12-civitai-metadata` |
 | Planned branch base | Latest `main` at the time the feature branch is created |
 | Planned feature branch status | Not created yet |
