@@ -9,16 +9,17 @@
 
 | Field | Value |
 |---|---|
-| Stable/integration branch | `main` |
-| Active working branch | `main` |
-| Active branch purpose | Documentation baseline; no feature implementation currently in progress |
-| Active branch HEAD | Resolve from current GitHub ref at task start |
-| Planned next feature branch | `feature/stage-6.12-civitai-metadata` |
-| Planned branch base | Latest `main` at the time the feature branch is created |
-| Planned feature branch status | Not created yet |
+| Production branch | `main` |
+| Development integration branch | `dev` |
+| Active task branch | None selected |
+| Active task branch purpose | No feature implementation currently in progress |
+| Active task branch base | Latest `dev` when the task branch is created |
+| Active task branch HEAD | Resolve from current GitHub ref at task start |
 | Next implementation Stage | Stage 6.12 |
+| Next planned feature branch | `feature/stage-6.12-civitai-metadata` |
+| Planned feature branch status | Not created yet; must be based on `dev` |
 
-**Important:** Until the Stage 6.12 feature branch is actually created, use `main` as the active source branch. Once created, update this section in the new branch's `PROJECT_STATE.md` and use that branch for all Stage 6.12 implementation commits. Do not infer that the planned branch already exists.
+**Important:** `main` is production-only. All feature/fix/docs branches merge into `dev`. Only `dev` may merge into `main`. Until a task branch is created, do not treat `main` as the implementation branch. Create the Stage 6.12 branch from the latest `dev` and record its actual SHA before coding.
 
 Branch selection procedure: [Branch Policy](BRANCH_POLICY.md).
 
