@@ -11,15 +11,15 @@
 |---|---|
 | Production branch | `main` |
 | Development integration branch | `dev` |
-| Active task branch | None selected |
-| Active task branch purpose | No feature implementation currently in progress |
-| Active task branch base | Latest `dev` when the task branch is created |
-| Active task branch HEAD | Resolve from current GitHub ref at task start |
+| Active task branch | `feature/stage-6.12-civitai-metadata` |
+| Active task branch purpose | Stage 6.12 — preserve complete image filename in Civitai metadata destinations |
+| Active task branch base | `dev` at `ae6ef98e288c505c4ae46fa2ea8da6ce25d88f29` |
+| Active task branch HEAD | Resolve current GitHub ref before each task; initial implementation commits: `96b6e5a`, `a1eecf6` |
 | Next implementation Stage | Stage 6.12 |
 | Next planned feature branch | `feature/stage-6.12-civitai-metadata` |
-| Planned feature branch status | Not created yet; must be based on `dev` |
+| Planned feature branch status | Created from `dev`; implementation in progress, build/test pending |
 
-**Important:** `main` is production-only. All feature/fix/docs branches merge into `dev`. Only `dev` may merge into `main`. Until a task branch is created, do not treat `main` as the implementation branch. Create the Stage 6.12 branch from the latest `dev` and record its actual SHA before coding.
+**Important:** `main` is production-only. All feature/fix/docs branches merge into `dev`. Only `dev` may merge into `main`. Stage 6.12 is being implemented on the task branch listed above, created from the recorded `dev` commit.
 
 Branch selection procedure: [Branch Policy](BRANCH_POLICY.md).
 
@@ -60,7 +60,7 @@ A prior successful build does not verify the current HEAD. Historical Stage note
 
 | ID | Issue | Evidence / next action |
 |---|---|---|
-| OPEN-IMP-001 | Civitai metadata destination name drops the image extension | Planner and conflict resolver produce image_001.json. Fix all planning/rename/reservation/execution paths and add regression tests. |
+| OPEN-IMP-001 | Civitai metadata destination name drops the image extension | Planner and conflict resolver changes committed on `feature/stage-6.12-civitai-metadata`; pending owner build and S6.12-T01/T02 execution. |
 | OPEN-IMP-002 | Civitai safetensors and sidecar are not copied to ComfyUI | Executor handles image sets only. Design archive-level model discovery, Base Model mapping, conflict/rollback, then implement. |
 | OPEN-IMP-003 | Full-to-Thumbnail gallery fallback is absent | MainWindow is a placeholder. Implement in the gallery stage. |
 | OPEN-IMP-004 | Completed imports are not registered in Images | Current executor updates ImportJobs/ImportItems only. Define DB registration/reconciliation. |
