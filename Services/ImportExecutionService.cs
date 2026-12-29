@@ -274,7 +274,7 @@ public sealed class ImportExecutionService
         // Metadata JSON is mandatory for every imported Civitai image.
         string metadataSource = FindCivitaiMetadataCompanion(thumbnailSource)
             ?? throw new FileNotFoundException(
-                "Brak wymaganego pliku JSON w Images/Metadata dla obrazu Thumbnail.",
+                "Brak wymaganego pliku JSON w Images/Metadata. Oczekiwany format nazwy to np. image_001.jpeg.json.",
                 thumbnailSource);
 
         File.Copy(metadataSource, stagedMetadata, overwrite: false);
@@ -307,19 +307,26 @@ public sealed class ImportExecutionService
         if (imagesDirectory is null || relativePath is null)
             return null;
 
-        string relativeJson = Path.ChangeExtension(relativePath, ".json")
-            ?? Path.GetFileNameWithoutExtension(relativePath) + ".json";
+        // Preferred Civitai convention: image_001.jpeg.json.
+        string appended = Path.Combine(imagesDirectory, "Metadata", relativePath + ".json");
+        if (File.Exists(appended))
+            return appended;
 
-        string nested = Path.Combine(imagesDirectory, "Metadata", relativeJson);
-        if (File.Exists(nested))
-            return nested;
+        // Backward compatibility: image_001.json.
+        string replaced = Path.Combine(
+            imagesDirectory, "Metadata",
+            Path.ChangeExtension(relativePath, ".json") ?? relativePath + ".json");
+        if (File.Exists(replaced))
+            return replaced;
 
-        string flat = Path.Combine(
-            imagesDirectory,
-            "Metadata",
-            Path.GetFileNameWithoutExtension(relativePath) + ".json");
+        string flatAppended = Path.Combine(
+            imagesDirectory, "Metadata", Path.GetFileName(relativePath) + ".json");
+        if (File.Exists(flatAppended))
+            return flatAppended;
 
-        return File.Exists(flat) ? flat : null;
+        string flatReplaced = Path.Combine(
+            imagesDirectory, "Metadata", Path.GetFileNameWithoutExtension(relativePath) + ".json");
+        return File.Exists(flatReplaced) ? flatReplaced : null;
     }
 
     private static string? FindCivitaiFullCompanion(string thumbnailSource)

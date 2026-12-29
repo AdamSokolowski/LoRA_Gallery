@@ -328,20 +328,26 @@ public sealed class ImportPlanningService
 
     private static string? FindMetadataCompanion(string imagesDirectory, string relativeThumbnailPath)
     {
-        string relativeJson = Path.ChangeExtension(relativeThumbnailPath, ".json")
-            ?? Path.GetFileNameWithoutExtension(relativeThumbnailPath) + ".json";
+        // Preferred Civitai convention: image_001.jpeg.json.
+        string appended = Path.Combine(imagesDirectory, "Metadata", relativeThumbnailPath + ".json");
+        if (File.Exists(appended))
+            return appended;
 
-        string nested = Path.Combine(imagesDirectory, "Metadata", relativeJson);
-        if (File.Exists(nested))
-            return nested;
+        // Backward compatibility: image_001.json.
+        string replaced = Path.Combine(
+            imagesDirectory, "Metadata",
+            Path.ChangeExtension(relativeThumbnailPath, ".json") ?? relativeThumbnailPath + ".json");
+        if (File.Exists(replaced))
+            return replaced;
 
-        // Compatibility with archives where Metadata files are stored flat.
-        string flat = Path.Combine(
-            imagesDirectory,
-            "Metadata",
-            Path.GetFileNameWithoutExtension(relativeThumbnailPath) + ".json");
+        string flatAppended = Path.Combine(
+            imagesDirectory, "Metadata", Path.GetFileName(relativeThumbnailPath) + ".json");
+        if (File.Exists(flatAppended))
+            return flatAppended;
 
-        return File.Exists(flat) ? flat : null;
+        string flatReplaced = Path.Combine(
+            imagesDirectory, "Metadata", Path.GetFileNameWithoutExtension(relativeThumbnailPath) + ".json");
+        return File.Exists(flatReplaced) ? flatReplaced : null;
     }
 
     private static string? FindFullCompanion(string imagesDirectory, string relativeThumbnailPath)
