@@ -1,7 +1,7 @@
 # Stage 6.12 — Civitai metadata destination naming correction
 
 - **Stage ID:** `Stage_6.12`
-- **Scope:** Correct planner and conflict-resolver destination naming so image_001.jpeg gets image_001.jpeg.json; retain legacy source companion compatibility. Approved and specified; not implemented in inspected main HEAD. See OPEN-IMP-001.
+- **Scope:** Correct planner and conflict-resolver destination naming so image_001.jpeg gets image_001.jpeg.json; retain legacy source companion compatibility. Implemented on `feature/stage-6.12-civitai-metadata`; build and owner-run tests pending. See OPEN-IMP-001.
 
 ## Requirements and decisions
 
@@ -15,6 +15,10 @@ See [Import Requirements](../../10-requirements/import/IMPORT_REQUIREMENTS.md), 
 ## Verification
 
 Historical owner confirmations are summarized here only where known. Scenario-specific results must be recorded in the linked test files. Current HEAD build/test has not been independently verified by this documentation change.
+
+## Scope boundary
+
+Safetensors and sidecar transfer to ComfyUI are not part of Stage 6.12. Track that work separately (planned Stage 6.13) so this change remains focused on Civitai image metadata naming.
 
 ## Open points
 
