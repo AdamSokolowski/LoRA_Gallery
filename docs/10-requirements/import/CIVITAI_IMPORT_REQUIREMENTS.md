@@ -49,9 +49,18 @@ Tests: S6.9-T01, S6.11-T01, S6.11-T02, S6.12-T01.
 
 ## Archive-level model file requirement
 
-### REQ-CIV-009 — Copy LoRA model and sidecar to ComfyUI
-For each imported LoRA folder, copy the matching .safetensors file and its .safetensors.json sidecar to the configured ComfyUI_LoRA_Path. Do not move or alter the archive originals. Resolve the destination subfolder using the sidecar Base Model value and the configured LoraSubfolders mapping.
+### REQ-CIV-009 — Copy the LoRA model to ComfyUI
+For each imported LoRA folder, copy its matching `.safetensors` model file to the configured `ComfyUiLoraPath`. Resolve the destination subfolder from the `baseModel` property in the matching `.safetensors.json` sidecar, using the configured `LoraSubfolders` mapping. Preserve the model filename.
 
-The expected target filename preserves the source filename. Conflicts, missing sidecars, unknown Base Model values, multiple matching files, and rollback behavior must be explicitly handled before this requirement is considered implemented.
+### REQ-CIV-010 — Preserve the model sidecar in the Gallery archive
+Copy the matching `.safetensors.json` sidecar into the corresponding destination LoRA folder under `GalleryPath/Civitai Archive/<LoRA folder>/`. Preserve the complete original filename, including the `.safetensors.json` suffix. Do not copy the sidecar into ComfyUI.
 
-Status: Approved intent; detailed conflict/selection policy and implementation are not yet completed. Tests: S6.12-T02.
+### REQ-CIV-011 — Archive-level model transfer and source immutability
+Process each LoRA model once per archive import, regardless of the number of image ImportItems in that LoRA folder. Copy only; never move, rename, delete, or rewrite the source `.safetensors` or sidecar files.
+
+### REQ-CIV-012 — Safe and repeatable model transfer
+Never silently overwrite a different destination file. If a destination file already exists with identical content, treat it as already copied (idempotent). If it exists with different content, report a model-level failure and leave both existing destination and source untouched. Missing model/sidecar, invalid sidecar JSON, missing `baseModel`, unknown mapping, and unsafe mapped paths must be reported without guessing a destination. Stage both missing outputs before committing either; roll back newly committed outputs if the pair cannot be completed.
+
+Tests: S6.13-T01, S6.13-T02, S6.13-T03.
+
+Status: Approved and implemented on `feature/stage-6.13-safetensors-transfer`; owner build and test verification pending.
