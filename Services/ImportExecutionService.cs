@@ -273,7 +273,8 @@ public sealed class ImportExecutionService
             })
             .Where(entry => !string.IsNullOrWhiteSpace(entry.SourceRoot) &&
                             !string.IsNullOrWhiteSpace(entry.DestinationRoot))
-            .GroupBy(entry => entry.SourceRoot!, StringComparer.OrdinalIgnoreCase)
+            .Select(entry => (SourceRoot: entry.SourceRoot!, DestinationRoot: entry.DestinationRoot!))
+            .GroupBy(entry => entry.SourceRoot, StringComparer.OrdinalIgnoreCase)
             .Select(group => group.First())
             .OrderBy(entry => entry.SourceRoot, StringComparer.OrdinalIgnoreCase);
 
