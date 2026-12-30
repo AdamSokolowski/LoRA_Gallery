@@ -36,6 +36,7 @@ Branch selection procedure: [Branch Policy](BRANCH_POLICY.md).
 | Stage 6.12 / S6.12-T01 | Passed | Owner reported the test passed according to its expected behavior on task branch snapshot 7b006c253e37e9304ae6d104bff17a9606b01d3c on 2026-12-30 |
 | Stage 6.12 / S6.12-T02 | Passed | Owner reported the test passed according to its expected behavior on task branch snapshot 7b006c253e37e9304ae6d104bff17a9606b01d3c on 2026-12-30 |
 | Stage 6.12 integrated snapshot on dev | Integrated; no post-merge owner build reported | Code was merged by PR #1. S6.12-T01 and S6.12-T02 passed on the feature-branch code snapshot; detailed database/hash evidence was not supplied |
+| Stage 6.13 implementation | Implemented on feature branch; build/test pending | Executor copies the `.safetensors` model to the mapped ComfyUI folder and the complete `.safetensors.json` sidecar to the matching Gallery archive folder. Static source review completed; owner verification pending. |
 
 A prior successful build does not verify a later, different source snapshot. Keep owner-reported results tied to the branch/commit that was tested.
 
@@ -50,7 +51,8 @@ A prior successful build does not verify a later, different source snapshot. Kee
 - Civitai execution copies Thumbnail and JSON, copies Full if found, and does not modify the source archive.
 - Stage 6.12 planner preserves the complete image filename in the Civitai metadata destination (for example, image_001.jpeg.json).
 - Stage 6.12 conflict Manual Rename and Add Index preserve the image extension in the Civitai metadata filename; Local naming remains unchanged.
-- Stage 6.13 executor copies `.safetensors` to ComfyUI using `baseModel` mapping and copies `.safetensors.json` to the corresponding Gallery archive LoRA folder; it does not copy the sidecar to ComfyUI.
+- Stage 6.13 executor copies each `.safetensors` model once to the mapped ComfyUI directory and copies its `.safetensors.json` sidecar to the corresponding Gallery archive LoRA folder; the sidecar is not copied to ComfyUI.
+- Stage 6.13 model transfer treats identical destination content as already copied and reports differing destination content without overwriting.
 - Images.FullRelativePath is NOT NULL in schema v1, although approved Civitai behavior allows missing Full.
 - MainWindow remains placeholder content rather than a gallery.
 
@@ -68,7 +70,7 @@ A prior successful build does not verify a later, different source snapshot. Kee
 ## Next work
 
 1. For the next implementation task, create a new feature branch from the then-current dev HEAD; do not reuse the completed Stage 6.12 branch for unrelated work.
-2. Stage 6.13 implementation is on `feature/stage-6.13-safetensors-transfer`: copy `.safetensors` to the mapped ComfyUI folder; copy `.safetensors.json` to the matching Gallery archive LoRA folder; never copy the sidecar to ComfyUI. Owner build and tests are pending.
+2. Stage 6.13 implementation is on `feature/stage-6.13-safetensors-transfer`; owner build and S6.13-T01..T03 are pending.
 3. Resolve the schema/gallery contract for Full-absent items.
 4. Integrate successful imports with the Images index.
 
