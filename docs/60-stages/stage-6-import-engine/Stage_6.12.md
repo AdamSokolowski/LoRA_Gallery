@@ -3,7 +3,7 @@
 - **Stage ID:** Stage_6.12
 - **Scope:** Correct planner and conflict-resolver destination naming so image_001.jpeg gets image_001.jpeg.json; retain legacy source companion compatibility.
 - **Implementation branch:** feature/stage-6.12-civitai-metadata
-- **Status:** Implemented and accepted; owner-reported build/test verification passed. Integration into dev is pending.
+- **Status:** Implemented, owner-accepted, and integrated into dev by PR #1 (squash merge commit 35f7f9b8690f8ff09a6bf9deebbedd1d5d54279a). Both owner-run acceptance/regression tests passed on the feature-branch code snapshot.
 
 ## Requirements and decisions
 
@@ -26,4 +26,4 @@ Safetensors and sidecar transfer to ComfyUI are not part of Stage 6.12. Track th
 
 ## Completion and integration
 
-The Stage 6.12 implementation is accepted on its feature branch. It has not yet been merged into dev; follow the [branch policy](../../00-overview/BRANCH_POLICY.md) for integration.
+The Stage 6.12 implementation was merged into dev through [PR #1](https://github.com/AdamSokolowski/LoRA_Gallery/pull/1). The squash merge commit is 35f7f9b8690f8ff09a6bf9deebbedd1d5d54279a. The feature branch is retained. The owner-reported test results refer to the tested feature-branch code snapshot; a separate post-merge build/test run has not been reported.
