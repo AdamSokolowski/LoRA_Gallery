@@ -24,6 +24,6 @@ Each scenario is an independent file with exact input, setup, operation, expecte
 
 ## Current status
 
-The current source contains import services and UI. Stage 6.12 corrects Civitai destination metadata naming and has passed its owner-reported acceptance tests on its feature branch; integration into dev is pending. Remaining known issues include missing safetensors transfer, missing Full schema representation, and no integration of completed imports into the Images index. See [Project State](../../00-overview/PROJECT_STATE.md).
+The current source contains import services and UI. Stage 6.12 corrects Civitai destination metadata naming, its owner-reported acceptance tests passed, and the change is integrated into dev by PR #1. Remaining known issues include missing safetensors transfer, missing Full schema representation, and no integration of completed imports into the Images index. See [Project State](../../00-overview/PROJECT_STATE.md).
 
 A historical Stage being described does not imply it is currently regression-tested.
