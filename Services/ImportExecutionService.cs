@@ -265,29 +265,35 @@ public sealed class ImportExecutionService
     {
         int failed = 0;
         var errors = new List<string>();
-        var loraRoots = items
-            .Select(item => new FileInfo(item.SourcePath).Directory?.Parent?.Parent?.FullName)
-            .Where(path => !string.IsNullOrWhiteSpace(path))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(path => path, StringComparer.OrdinalIgnoreCase);
+        var loraFolders = items
+            .Select(item => new
+            {
+                SourceRoot = new FileInfo(item.SourcePath).Directory?.Parent?.Parent?.FullName,
+                DestinationRoot = new FileInfo(item.PlannedThumbnailPath).Directory?.Parent?.Parent?.FullName
+            })
+            .Where(entry => !string.IsNullOrWhiteSpace(entry.SourceRoot) &&
+                            !string.IsNullOrWhiteSpace(entry.DestinationRoot))
+            .GroupBy(entry => entry.SourceRoot!, StringComparer.OrdinalIgnoreCase)
+            .Select(group => group.First())
+            .OrderBy(entry => entry.SourceRoot, StringComparer.OrdinalIgnoreCase);
 
-        foreach (string loraRootPath in loraRoots!)
+        foreach (var folder in loraFolders)
         {
             try
             {
-                CopyCivitaiModelPair(loraRootPath);
+                CopyCivitaiModelPair(folder.SourceRoot!, folder.DestinationRoot!);
             }
             catch (Exception ex)
             {
                 failed++;
-                errors.Add($"LoRA {Path.GetFileName(loraRootPath)}: {ex.Message}");
+                errors.Add($"LoRA {Path.GetFileName(folder.SourceRoot)}: {ex.Message}");
             }
         }
 
         return (failed, errors);
     }
 
-    private void CopyCivitaiModelPair(string loraRoot)
+    private void CopyCivitaiModelPair(string loraRoot, string archiveDestinationRoot)
     {
         var loraDirectory = new DirectoryInfo(loraRoot);
         string modelName = loraDirectory.Name;
@@ -316,7 +322,7 @@ public sealed class ImportExecutionService
         string modelDestination = Path.Combine(modelDestinationDirectory, modelFileName);
 
         // The sidecar belongs to the Civitai Archive LoRA folder, not ComfyUI.
-        string archiveSidecarDestination = Path.Combine(loraDirectory.FullName, sidecarFileName);
+        string archiveSidecarDestination = Path.Combine(archiveDestinationRoot, sidecarFileName);
 
         CopyPairWithoutOverwrite(
             sourceSidecar, archiveSidecarDestination,
