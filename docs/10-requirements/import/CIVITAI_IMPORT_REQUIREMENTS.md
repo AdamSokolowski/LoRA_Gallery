@@ -8,9 +8,9 @@ A LoRA folder is expected to contain an Images directory with related subdirecto
 
 ~~~text
 <ArchiveRoot>/
+  <LoRA-name>.safetensors              # model file, one level above its LoRA folder
   <LoRA folder>/
-    <LoRA-name>.safetensors
-    <LoRA-name>.safetensors.json
+    <LoRA-name>.safetensors.json       # sidecar stored inside the LoRA folder
     Images/
       Full/        # optional
       Metadata/    # required companions
