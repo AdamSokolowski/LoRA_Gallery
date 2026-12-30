@@ -70,6 +70,6 @@ If the owner changes the active task, update Project State on the newly selected
 
 - main: production.
 - dev: development integration; Stage 6.12 was integrated by PR #1 with squash merge commit 35f7f9b8690f8ff09a6bf9deebbedd1d5d54279a.
-- Active task branch: none selected; Stage 6.12 is complete and integrated.
+- Active task branch: `feature/stage-6.13-safetensors-transfer`, based on `dev` at `6d8e0acc77c204a88e9dcd043354e1b71395bca0`; Stage 6.13 implementation and documentation are in progress. Stage 6.12 is complete and integrated.
 - The Stage 6.12 task branch feature/stage-6.12-civitai-metadata is retained; no deletion was requested.
 - See [Project State](PROJECT_STATE.md) for the current dev HEAD, verification evidence, open work, and next action.
