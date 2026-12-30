@@ -51,7 +51,7 @@ A prior successful build does not verify a later, different source snapshot. Kee
 - Civitai execution copies Thumbnail and JSON, copies Full if found, and does not modify the source archive.
 - Stage 6.12 planner preserves the complete image filename in the Civitai metadata destination (for example, image_001.jpeg.json).
 - Stage 6.12 conflict Manual Rename and Add Index preserve the image extension in the Civitai metadata filename; Local naming remains unchanged.
-- Stage 6.13 executor copies each `.safetensors` model once to the mapped ComfyUI directory and copies its `.safetensors.json` sidecar to the corresponding Gallery archive LoRA folder; the sidecar is not copied to ComfyUI.
+- Stage 6.13 executor copies each `.safetensors` model once to the mapped ComfyUI directory and copies its `.safetensors.json` sidecar to the corresponding Gallery archive LoRA folder; the sidecar is not copied to ComfyUI. Test configuration uses `ComfyUiLoraPath = Y:\ComfyUI\models\loras\imported`.
 - Stage 6.13 model transfer treats identical destination content as already copied and reports differing destination content without overwriting.
 - Images.FullRelativePath is NOT NULL in schema v1, although approved Civitai behavior allows missing Full.
 - MainWindow remains placeholder content rather than a gallery.
