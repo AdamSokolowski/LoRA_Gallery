@@ -5,6 +5,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text.Json;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
@@ -17,9 +19,13 @@ namespace LoRA_Gallery.Services;
 public sealed class ImportExecutionService
 {
     private readonly ImportRepository _imports;
+    private readonly AppSettings _settings;
 
-    public ImportExecutionService(ImportRepository imports)
-        => _imports = imports ?? throw new ArgumentNullException(nameof(imports));
+    public ImportExecutionService(ImportRepository imports, AppSettings settings)
+    {
+        _imports = imports ?? throw new ArgumentNullException(nameof(imports));
+        _settings = settings ?? throw new ArgumentNullException(nameof(settings));
+    }
 
     public int ExecuteJob(string jobId) => ExecuteJobDetailed(jobId).ImportedCount;
 
@@ -67,6 +73,15 @@ public sealed class ImportExecutionService
                 failed++;
                 errors.Add($"{Path.GetFileName(item.SourcePath)}: {ex.Message}");
             }
+        }
+
+        // A LoRA model is an archive-level asset. Process each LoRA folder once,
+        // independently of the number of image ImportItems in that folder.
+        if (string.Equals(job.SourceType, "Civitai", StringComparison.OrdinalIgnoreCase))
+        {
+            (int modelFailures, List<string> modelErrors) = CopyCivitaiModels(items);
+            failed += modelFailures;
+            errors.AddRange(modelErrors);
         }
 
         string finalStatus = failed > 0
@@ -243,6 +258,173 @@ public sealed class ImportExecutionService
                 // Cleanup failure must not mask the import result.
             }
         }
+    }
+
+    private (int FailedCount, List<string> Errors) CopyCivitaiModels(
+        IReadOnlyList<ImportItemRecord> items)
+    {
+        int failed = 0;
+        var errors = new List<string>();
+        var loraRoots = items
+            .Select(item => new FileInfo(item.SourcePath).Directory?.Parent?.Parent?.FullName)
+            .Where(path => !string.IsNullOrWhiteSpace(path))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(path => path, StringComparer.OrdinalIgnoreCase);
+
+        foreach (string loraRootPath in loraRoots!)
+        {
+            try
+            {
+                CopyCivitaiModelPair(loraRootPath);
+            }
+            catch (Exception ex)
+            {
+                failed++;
+                errors.Add($"LoRA {Path.GetFileName(loraRootPath)}: {ex.Message}");
+            }
+        }
+
+        return (failed, errors);
+    }
+
+    private void CopyCivitaiModelPair(string loraRoot)
+    {
+        var loraDirectory = new DirectoryInfo(loraRoot);
+        string modelName = loraDirectory.Name;
+        string modelFileName = modelName + ".safetensors";
+        string sidecarFileName = modelFileName + ".json";
+
+        string sourceModel = Path.Combine(loraDirectory.Parent?.FullName
+            ?? throw new DirectoryNotFoundException("Nie można ustalić katalogu nadrzędnego archiwum."), modelFileName);
+        string sourceSidecar = Path.Combine(loraDirectory.FullName, sidecarFileName);
+
+        if (!File.Exists(sourceModel))
+            throw new FileNotFoundException("Nie znaleziono pliku modelu .safetensors.", sourceModel);
+        if (!File.Exists(sourceSidecar))
+            throw new FileNotFoundException("Nie znaleziono wymaganego sidecara .safetensors.json.", sourceSidecar);
+
+        string baseModel = ReadBaseModel(sourceSidecar);
+        if (!_settings.LoraSubfolders.TryGetValue(baseModel, out string? mappedFolder))
+            throw new InvalidOperationException($"Base Model '{baseModel}' nie ma wpisu w LoraSubfolders.");
+
+        string comfyRoot = Path.GetFullPath(_settings.ComfyUiLoraPath);
+        string modelDestinationDirectory = string.IsNullOrWhiteSpace(mappedFolder)
+            ? comfyRoot
+            : Path.GetFullPath(Path.Combine(comfyRoot, mappedFolder));
+
+        EnsureInsideRoot(comfyRoot, modelDestinationDirectory);
+        string modelDestination = Path.Combine(modelDestinationDirectory, modelFileName);
+
+        // The sidecar belongs to the Civitai Archive LoRA folder, not ComfyUI.
+        string archiveSidecarDestination = Path.Combine(loraDirectory.FullName, sidecarFileName);
+
+        CopyPairWithoutOverwrite(
+            sourceSidecar, archiveSidecarDestination,
+            sourceModel, modelDestination);
+    }
+
+    private static string ReadBaseModel(string sidecarPath)
+    {
+        using JsonDocument document = JsonDocument.Parse(File.ReadAllText(sidecarPath));
+        foreach (JsonProperty property in document.RootElement.EnumerateObject())
+        {
+            if (string.Equals(property.Name, "baseModel", StringComparison.OrdinalIgnoreCase) &&
+                property.Value.ValueKind == JsonValueKind.String)
+            {
+                string? value = property.Value.GetString();
+                if (!string.IsNullOrWhiteSpace(value))
+                    return value.Trim();
+            }
+        }
+
+        throw new InvalidDataException("Sidecar nie zawiera niepustej właściwości 'baseModel'.");
+    }
+
+    private static void CopyPairWithoutOverwrite(
+        string sourceSidecar,
+        string destinationSidecar,
+        string sourceModel,
+        string destinationModel)
+    {
+        EnsureDestinationCompatible(sourceSidecar, destinationSidecar);
+        EnsureDestinationCompatible(sourceModel, destinationModel);
+
+        string sidecarDirectory = Path.GetDirectoryName(destinationSidecar)
+            ?? throw new InvalidOperationException("Brak katalogu docelowego sidecara.");
+        string modelDirectory = Path.GetDirectoryName(destinationModel)
+            ?? throw new InvalidOperationException("Brak katalogu docelowego modelu.");
+
+        Directory.CreateDirectory(sidecarDirectory);
+        Directory.CreateDirectory(modelDirectory);
+
+        string token = Guid.NewGuid().ToString("N");
+        string stagedSidecar = Path.Combine(sidecarDirectory, ".stage6-13-" + token + ".sidecar");
+        string stagedModel = Path.Combine(modelDirectory, ".stage6-13-" + token + ".model");
+        bool sidecarCommitted = false;
+        bool modelCommitted = false;
+
+        try
+        {
+            if (!File.Exists(destinationSidecar))
+                File.Copy(sourceSidecar, stagedSidecar, overwrite: false);
+            if (!File.Exists(destinationModel))
+                File.Copy(sourceModel, stagedModel, overwrite: false);
+
+            if (File.Exists(stagedSidecar))
+            {
+                File.Move(stagedSidecar, destinationSidecar);
+                sidecarCommitted = true;
+            }
+
+            if (File.Exists(stagedModel))
+            {
+                File.Move(stagedModel, destinationModel);
+                modelCommitted = true;
+            }
+        }
+        catch
+        {
+            if (sidecarCommitted)
+                TryDelete(destinationSidecar);
+            if (modelCommitted)
+                TryDelete(destinationModel);
+            throw;
+        }
+        finally
+        {
+            TryDelete(stagedSidecar);
+            TryDelete(stagedModel);
+        }
+    }
+
+    private static void EnsureDestinationCompatible(string source, string destination)
+    {
+        if (!File.Exists(destination))
+            return;
+
+        if (!FilesHaveSameHash(source, destination))
+            throw new IOException($"Plik docelowy istnieje i ma inną zawartość: {destination}");
+    }
+
+    private static bool FilesHaveSameHash(string first, string second)
+    {
+        using FileStream firstStream = File.OpenRead(first);
+        using FileStream secondStream = File.OpenRead(second);
+        return CryptographicOperations.FixedTimeEquals(
+            SHA256.HashData(firstStream),
+            SHA256.HashData(secondStream));
+    }
+
+    private static void EnsureInsideRoot(string root, string destination)
+    {
+        string normalizedRoot = Path.GetFullPath(root).TrimEnd(
+            Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        string normalizedDestination = Path.GetFullPath(destination);
+
+        if (!normalizedDestination.Equals(normalizedRoot.TrimEnd(Path.DirectorySeparatorChar),
+                StringComparison.OrdinalIgnoreCase) &&
+            !normalizedDestination.StartsWith(normalizedRoot, StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Ścieżka docelowa musi znajdować się wewnątrz ComfyUiLoraPath.");
     }
 
     private static void PrepareLocalItem(
