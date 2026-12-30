@@ -19,9 +19,9 @@ The scenario files are kept in the same Stage directory as the implementation wo
 | S6.11-T02 | Preferred and legacy JSON companion discovery | Drafted | Stage 6.11 fix1 test/build not confirmed |
 | S6.12-T01 | Civitai destination name image_001.jpeg.json | Approved | Passed — owner-reported 2026-12-30 |
 | S6.12-T02 | Manual Rename/Add Index preserve Civitai suffix | Approved | Passed — owner-reported 2026-12-30 |
-| S6.13-T01 | Safetensors + sidecar copied using Base Model mapping | Drafted | Pending implementation |
-| S6.13-T02 | One model copy per LoRA folder | Drafted | Pending implementation |
-| S6.13-T03 | Model missing sidecar/unknown mapping/conflict | Drafted | Pending policy and implementation |
+| S6.13-T01 | Model copied to mapped ComfyUI folder; sidecar preserved in Gallery archive | Approved | Pending owner build/test |
+| S6.13-T02 | One model/sidecar operation per LoRA folder | Approved | Pending owner build/test |
+| S6.13-T03 | Missing assets, unknown mapping, idempotency, and destination conflicts | Approved | Pending owner build/test |
 
 Open test scenario files:
 `docs/60-stages/stage-6-import-engine/tests/`
