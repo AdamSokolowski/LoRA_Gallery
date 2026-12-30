@@ -1,22 +1,47 @@
-# Stage 6.13 — Civitai safetensors transfer to ComfyUI
+# Stage 6.13 — Civitai safetensors transfer and sidecar preservation
 
 - **Stage ID:** `Stage_6.13`
-- **Scope:** Add archive-level copy of each LoRA .safetensors file and its .safetensors.json sidecar to ComfyUiLoraPath, mapping sidecar Base Model through AppSettings.LoraSubfolders. Copy only; preserve archive source. Approved intent; detailed conflict policy and implementation pending. See OPEN-IMP-002.
+- **Branch:** `feature/stage-6.13-safetensors-transfer`
+- **Base:** `dev` at `6d8e0acc77c204a88e9dcd043354e1b71395bca0`
+- **Status:** Implemented; owner build and acceptance tests pending.
+- **Scope:** Copy each archive LoRA `.safetensors` model once to `ComfyUiLoraPath/<mapped Base Model folder>/`. Copy its `.safetensors.json` sidecar to the corresponding Gallery archive LoRA folder, preserving the complete filename. The sidecar is **not** copied to ComfyUI. Source archive files remain untouched.
 
-## Requirements and decisions
+## Approved path contract
 
-See [Import Requirements](../../10-requirements/import/IMPORT_REQUIREMENTS.md), [Local Import Requirements](../../10-requirements/import/LOCAL_IMPORT_REQUIREMENTS.md), [Civitai Archive Requirements](../../10-requirements/import/CIVITAI_IMPORT_REQUIREMENTS.md), and the [ADR index](../../30-technical-decisions/DECISIONS_INDEX.md), as applicable.
+Given:
 
-## Acceptance and regression scenarios
+- Model source: `X:\CivitAI_Archive_Source_Folder\Ch_Anima_V1.safetensors`
+- Sidecar source: `X:\CivitAI_Archive_Source_Folder\Ch_Anima_V1\Ch_Anima_V1.safetensors.json`
+- Sidecar property: `"baseModel": "Anima"`
+- Gallery root: `Y:\Gallery_DB_Target_Folder`
+- ComfyUI LoRA root: `Y:\ComfyUI\models\loras`
+- Mapping: `Anima -> anima`
 
-- [S6.13-T01](tests/S6.13-T01.md)
-- [S6.13-T02](tests/S6.13-T02.md)
-- [S6.13-T03](tests/S6.13-T03.md)
+Expected destinations:
+
+- Sidecar: `Y:\Gallery_DB_Target_Folder\Civitai Archive\Ch_Anima_V1\Ch_Anima_V1.safetensors.json`
+- Model: `Y:\ComfyUI\models\loras\anima\Ch_Anima_V1.safetensors`
+
+The sidecar remains in the Gallery archive. It is not placed next to the model in ComfyUI.
+
+## Execution behavior
+
+- Image ImportItems continue to represent Thumbnail + required image JSON + optional Full.
+- After image items are processed, the executor discovers unique LoRA folders from the Civitai image source paths and processes each model once.
+- The model filename is based on the LoRA folder name and preserved at the destination.
+- The sidecar `baseModel` value is matched case-insensitively against `AppSettings.LoraSubfolders`.
+- Empty mapping value targets the ComfyUI root. Non-empty mapping must remain inside `ComfyUiLoraPath`.
+- Both files are staged before commit. If either commit fails, newly committed partner output is removed on a best-effort basis.
+- Identical existing destination files are accepted as already copied. Different existing content is a model-level error; no overwrite occurs.
+- Missing model/sidecar, invalid JSON, missing/unknown Base Model, or unsafe mapping is reported as a model-level failure. Image items retain their own execution results.
+- Source model and sidecar are never modified.
+
+## Requirements, decisions, and tests
+
+- Requirements: REQ-CIV-007, REQ-CIV-009 through REQ-CIV-012, REQ-SET-004.
+- Decision: [ADR-IMP-005](../../30-technical-decisions/ADR-IMP-005.md).
+- Acceptance/regression scenarios: S6.13-T01 (paths and mapping), S6.13-T02 (one operation per LoRA), S6.13-T03 (missing inputs, mapping, idempotency, conflicts).
 
 ## Verification
 
-Historical owner confirmations are summarized here only where known. Scenario-specific results must be recorded in the linked test files. Current HEAD build/test has not been independently verified by this documentation change.
-
-## Open points
-
-Do not infer completion from this Stage note. See [Project State](../../00-overview/PROJECT_STATE.md) for the current branch's implementation gaps and next task.
+Code has been committed to the feature branch. No build or runtime test has been performed by the assistant. Owner-run build and S6.13 scenarios are pending.
