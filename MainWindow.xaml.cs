@@ -43,7 +43,7 @@ public partial class MainWindow : Window
             var repository = new ImportRepository(connections);
             var planning = new ImportPlanningService(repository);
             var conflictResolution = new ImportConflictResolutionService(repository);
-            var execution = new ImportExecutionService(repository);
+            var execution = new ImportExecutionService(repository, App.CurrentSettings);
             new ImportWindow(planning, conflictResolution, execution, App.CurrentSettings.GalleryPath, this).ShowDialog();
         }
         catch (Exception ex)
