@@ -33,7 +33,7 @@ For Civitai, it copies the Thumbnail, finds and copies its metadata JSON, and co
 
 - Civitai destination metadata name is currently generated using Path.ChangeExtension and loses the image extension.
 - Conflict rename/AddIndex regenerates metadata name using baseName + ".json", also losing the image extension for Civitai.
-- Civitai safetensors and sidecar transfer is not implemented.
+- Stage 6.13 model-level transfer copies each `.safetensors` once to ComfyUI using sidecar `baseModel`; the `.safetensors.json` sidecar is copied separately into the Gallery archive LoRA folder and is not copied to ComfyUI.
 - Completed items are not added to the Images table by the inspected executor.
 - Current schema does not cleanly express missing Full.
 - MainWindow gallery fallback is not implemented.
