@@ -68,7 +68,8 @@ If the owner changes the active task, update Project State on the newly selected
 
 ## Current branch state
 
-- `main`: production branch.
-- `dev`: development integration branch.
-- Active task branch: none selected yet; the next Stage 6 task branch must be created from `dev`.
-- Do not assume a Stage 6.12 branch exists until GitHub confirms it.
+- main: production.
+- dev: development integration; current base commit for the Stage 6.12 task branch is ae6ef98e288c505c4ae46fa2ea8da6ce25d88f29.
+- Active task branch: feature/stage-6.12-civitai-metadata.
+- Stage 6.12 implementation and owner-reported acceptance tests are complete on the task branch; PR/integration into dev is still pending.
+- See [Project State](PROJECT_STATE.md) for the current branch HEAD, verification evidence, open work, and next action.
