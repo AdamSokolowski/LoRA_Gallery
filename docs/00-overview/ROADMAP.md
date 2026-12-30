@@ -9,7 +9,7 @@ This is a work-oriented roadmap, not a claim that every item is implemented.
 - [x] Skip, Replace, Manual Rename, and Add Index are represented in code.
 - [x] Staged per-item execution and rollback logic exist.
 - [ ] Correct Civitai destination JSON naming across planning, conflict resolution, and execution.
-- [ ] Copy Civitai safetensors plus .safetensors.json to ComfyUI using Base Model subfolder mapping.
+- [x] Copy Civitai `.safetensors` to the mapped ComfyUI subfolder and preserve `.safetensors.json` in the Gallery archive (Stage 6.13 implementation; verification pending).
 - [ ] Decide how schema v1 represents a Civitai item with no Full image.
 - [ ] Persist successful imports in the Images index.
 - [ ] Re-run Stage 6 acceptance/regression tests on current HEAD.
