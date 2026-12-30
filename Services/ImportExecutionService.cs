@@ -310,8 +310,11 @@ public sealed class ImportExecutionService
             throw new FileNotFoundException("Nie znaleziono wymaganego sidecara .safetensors.json.", sourceSidecar);
 
         string baseModel = ReadBaseModel(sourceSidecar);
-        if (!_settings.LoraSubfolders.TryGetValue(baseModel, out string? mappedFolder))
+        KeyValuePair<string, string>? mapping = _settings.LoraSubfolders
+            .FirstOrDefault(entry => string.Equals(entry.Key, baseModel, StringComparison.OrdinalIgnoreCase));
+        if (mapping is null || mapping.Value.Key is null)
             throw new InvalidOperationException($"Base Model '{baseModel}' nie ma wpisu w LoraSubfolders.");
+        string? mappedFolder = mapping.Value.Value;
 
         string comfyRoot = Path.GetFullPath(_settings.ComfyUiLoraPath);
         string modelDestinationDirectory = string.IsNullOrWhiteSpace(mappedFolder)
