@@ -14,13 +14,13 @@ Given:
 - Sidecar source: `X:\CivitAI_Archive_Source_Folder\Ch_Anima_V1\Ch_Anima_V1.safetensors.json`
 - Sidecar property: `"baseModel": "Anima"`
 - Gallery root: `Y:\Gallery_DB_Target_Folder`
-- ComfyUI LoRA root: `Y:\ComfyUI\models\loras`
+- ComfyUI LoRA root (`ComfyUiLoraPath`): `Y:\ComfyUI\models\loras\imported`
 - Mapping: `Anima -> anima`
 
 Expected destinations:
 
 - Sidecar: `Y:\Gallery_DB_Target_Folder\Civitai Archive\Ch_Anima_V1\Ch_Anima_V1.safetensors.json`
-- Model: `Y:\ComfyUI\models\loras\anima\Ch_Anima_V1.safetensors`
+- Model: `Y:\ComfyUI\models\loras\imported\anima\Ch_Anima_V1.safetensors`
 
 The sidecar remains in the Gallery archive. It is not placed next to the model in ComfyUI.
 
