@@ -2,24 +2,22 @@
 
 > Documentation update: 2026-12-30.
 > Repository: AdamSokolowski/LoRA_Gallery.
-> Application source last inspected at: 9ec2ff332d1e0f66a87c35093dd1de8d0b1566e4.
-> Resolve the current branch HEAD from GitHub at task start; do not treat a documentation commit hash as an application source baseline.
+> Stage 6.12 code snapshot reported tested by the project owner: 7b006c253e37e9304ae6d104bff17a9606b01d3c. This was the task branch HEAD before the acceptance-result documentation commits; resolve the live branch HEAD at the start of the next task.
 
 ## Branch selection
 
 | Field | Value |
 |---|---|
-| Production branch | `main` |
-| Development integration branch | `dev` |
-| Active task branch | `feature/stage-6.12-civitai-metadata` |
-| Active task branch purpose | Stage 6.12 — preserve complete image filename in Civitai metadata destinations |
-| Active task branch base | `dev` at `ae6ef98e288c505c4ae46fa2ea8da6ce25d88f29` |
-| Active task branch HEAD | Resolve current GitHub ref before each task; initial implementation commits: `96b6e5a`, `a1eecf6` |
-| Next implementation Stage | Stage 6.12 |
-| Next planned feature branch | `feature/stage-6.12-civitai-metadata` |
-| Planned feature branch status | Created from `dev`; implementation in progress, build/test pending |
+| Production branch | main |
+| Development integration branch | dev |
+| Active task branch | feature/stage-6.12-civitai-metadata |
+| Active task branch purpose | Stage 6.12 — preserve the complete image filename in Civitai metadata destinations |
+| Active task branch base | dev at ae6ef98e288c505c4ae46fa2ea8da6ce25d88f29 |
+| Task branch status | Implementation accepted and owner tests passed; PR/integration pending |
+| Next planned implementation Stage | Stage 6.13 — Civitai safetensors and sidecar transfer to ComfyUI |
+| Next planned feature branch | feature/stage-6.13-safetensors-transfer (not created) |
 
-**Important:** `main` is production-only. All feature/fix/docs branches merge into `dev`. Only `dev` may merge into `main`. Stage 6.12 is being implemented on the task branch listed above, created from the recorded `dev` commit.
+**Important:** main is production-only. All feature/fix/docs branches merge into dev. Only dev may merge into main. Stage 6.12 was implemented on a feature branch created from the recorded dev commit. The branch has not yet been integrated into dev.
 
 Branch selection procedure: [Branch Policy](BRANCH_POLICY.md).
 
@@ -35,10 +33,11 @@ Branch selection procedure: [Branch Policy](BRANCH_POLICY.md).
 | Stage 6.1–6.6 | Build previously reported successful | Owner confirmations; exact per-stage commit mapping not reconstructed |
 | Stage 6.8 | Build previously reported successful and changes pushed | Owner confirmation |
 | Local import | Tested successfully in a later round | Owner confirmation; detailed scenario/result should be copied into test record |
-| Latest reported Civitai Archive run | Test failed | safetensors did not reach ComfyUI; JSON was image_001.json instead of image_001.jpeg.json |
-| Inspected application source HEAD | Build/test not confirmed | Static source inspection only |
+| Stage 6.12 / S6.12-T01 | Passed | Owner reported the test passed according to its expected behavior on task branch snapshot 7b006c253e37e9304ae6d104bff17a9606b01d3c on 2026-12-30 |
+| Stage 6.12 / S6.12-T02 | Passed | Owner reported the test passed according to its expected behavior on task branch snapshot 7b006c253e37e9304ae6d104bff17a9606b01d3c on 2026-12-30 |
+| Inspected Stage 6.12 source snapshot | Build/test verification reported by owner | Both Stage 6.12 scenarios passed; detailed directory/database/hash evidence was not supplied |
 
-A prior successful build does not verify the current HEAD. Historical Stage notes are not substitutes for repeatable test evidence.
+A prior successful build does not verify a later, different source snapshot. Keep owner-reported results tied to the branch/commit that was tested.
 
 ## Current source facts
 
@@ -49,10 +48,9 @@ A prior successful build does not verify the current HEAD. Historical Stage note
 - Local supports Files/Directory and Move/Link.
 - Civitai planning scans Images/Thumbnails, requires a metadata companion, and treats Full as optional.
 - Civitai execution copies Thumbnail and JSON, copies Full if found, and does not modify the source archive.
+- Stage 6.12 planner preserves the complete image filename in the Civitai metadata destination (for example, image_001.jpeg.json).
+- Stage 6.12 conflict Manual Rename and Add Index preserve the image extension in the Civitai metadata filename; Local naming remains unchanged.
 - Current executor does not copy .safetensors or .safetensors.json to ComfyUI.
-- Current planner uses Path.ChangeExtension(..., ".json") for the planned Civitai metadata destination. For image_001.jpeg this yields image_001.json.
-- Conflict rename/AddIndex also builds metadata as <base-name>.json, which loses the image extension for Civitai.
-- ImportPlanOptions has no ComfyUI destination property.
 - Images.FullRelativePath is NOT NULL in schema v1, although approved Civitai behavior allows missing Full.
 - MainWindow remains placeholder content rather than a gallery.
 
@@ -60,24 +58,21 @@ A prior successful build does not verify the current HEAD. Historical Stage note
 
 | ID | Issue | Evidence / next action |
 |---|---|---|
-| OPEN-IMP-001 | Civitai metadata destination name drops the image extension | Planner and conflict resolver changes committed on `feature/stage-6.12-civitai-metadata`; pending owner build and S6.12-T01/T02 execution. |
-| OPEN-IMP-002 | Civitai safetensors and sidecar are not copied to ComfyUI | Executor handles image sets only. Design archive-level model discovery, Base Model mapping, conflict/rollback, then implement. |
+| OPEN-IMP-001 | Civitai metadata destination name previously dropped the image extension | Resolved in Stage 6.12 on the accepted feature branch; pending integration into dev. |
+| OPEN-IMP-002 | Civitai safetensors and sidecar are not copied to ComfyUI | Executor handles image sets only. Design archive-level model discovery, Base Model mapping, conflict/rollback, then implement in Stage 6.13. |
 | OPEN-IMP-003 | Full-to-Thumbnail gallery fallback is absent | MainWindow is a placeholder. Implement in the gallery stage. |
 | OPEN-IMP-004 | Completed imports are not registered in Images | Current executor updates ImportJobs/ImportItems only. Define DB registration/reconciliation. |
 | OPEN-IMP-005 | Schema representation of missing Full is unresolved | FullRelativePath is NOT NULL. Decide whether to store the Thumbnail fallback there, alter schema, or add explicit availability. |
-| OPEN-IMP-006 | Test evidence is not mapped precisely to current HEAD | Re-run build/scenarios against a named commit and record results. |
+| OPEN-IMP-006 | Test evidence is not mapped precisely to current HEAD | Stage 6.12 test outcomes are recorded against the tested snapshot; continue recording exact SHAs and evidence for later stages. |
 
 ## Next work
 
-1. Create `feature/stage-6.12-civitai-metadata` from the latest `main`.
-2. Update the branch selection fields in PROJECT_STATE.md on that feature branch.
-3. Correct Civitai destination JSON naming end-to-end.
-4. Add Civitai safetensors + sidecar copy to the configured ComfyUI directory, including Base Model subfolder mapping.
-5. Test archive roots containing multiple LoRAs, optional Full, model-file conflicts, and source immutability.
-6. Resolve the schema/gallery contract for Full-absent items.
-7. Integrate successful imports with the Images index.
-8. Re-run the relevant build and regression scenarios on the current active branch.
+1. Obtain owner authorization to create a PR from feature/stage-6.12-civitai-metadata into dev; do not merge to main.
+2. After integration, verify the resulting dev snapshot and reconcile Project State on dev.
+3. Start Stage 6.13 on a new feature branch from the latest dev: copy the Civitai .safetensors model and its sidecar to the configured ComfyUI directory, apply the LoraSubfolders Base Model mapping, and define duplicate/conflict and rollback behavior.
+4. Resolve the schema/gallery contract for Full-absent items.
+5. Integrate successful imports with the Images index.
 
 ## Update rule
 
-After each meaningful milestone, record active branch, base branch, current HEAD, changed files, owner-reported build outcome, test IDs and actual outcomes, unresolved issues, and the next action. Do not mark code as verified merely because it was generated or committed. After an accepted merge, reconcile the branch metadata on main.
+After each meaningful milestone, record active branch, base branch, current HEAD, changed files, owner-reported build outcome, test IDs and actual outcomes, unresolved issues, and the next action. Do not mark code as verified merely because it was generated or committed. After an accepted merge, reconcile the branch metadata on dev.
