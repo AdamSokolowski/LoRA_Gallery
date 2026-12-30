@@ -69,7 +69,7 @@ If the owner changes the active task, update Project State on the newly selected
 ## Current branch state
 
 - main: production.
-- dev: development integration; current base commit for the Stage 6.12 task branch is ae6ef98e288c505c4ae46fa2ea8da6ce25d88f29.
-- Active task branch: feature/stage-6.12-civitai-metadata.
-- Stage 6.12 implementation and owner-reported acceptance tests are complete on the task branch; PR/integration into dev is still pending.
-- See [Project State](PROJECT_STATE.md) for the current branch HEAD, verification evidence, open work, and next action.
+- dev: development integration; Stage 6.12 was integrated by PR #1 with squash merge commit 35f7f9b8690f8ff09a6bf9deebbedd1d5d54279a.
+- Active task branch: none selected; Stage 6.12 is complete and integrated.
+- The Stage 6.12 task branch feature/stage-6.12-civitai-metadata is retained; no deletion was requested.
+- See [Project State](PROJECT_STATE.md) for the current dev HEAD, verification evidence, open work, and next action.
