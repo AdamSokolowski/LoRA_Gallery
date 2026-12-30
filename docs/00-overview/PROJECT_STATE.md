@@ -36,7 +36,7 @@ Branch selection procedure: [Branch Policy](BRANCH_POLICY.md).
 | Stage 6.12 / S6.12-T01 | Passed | Owner reported the test passed according to its expected behavior on task branch snapshot 7b006c253e37e9304ae6d104bff17a9606b01d3c on 2026-12-30 |
 | Stage 6.12 / S6.12-T02 | Passed | Owner reported the test passed according to its expected behavior on task branch snapshot 7b006c253e37e9304ae6d104bff17a9606b01d3c on 2026-12-30 |
 | Stage 6.12 integrated snapshot on dev | Integrated; no post-merge owner build reported | Code was merged by PR #1. S6.12-T01 and S6.12-T02 passed on the feature-branch code snapshot; detailed database/hash evidence was not supplied |
-| Stage 6.13 implementation | Implemented on feature branch; build/test pending | Executor copies the `.safetensors` model to the mapped ComfyUI folder and the complete `.safetensors.json` sidecar to the matching Gallery archive folder. Static source review completed; owner verification pending. |
+| Stage 6.13 implementation | Implemented on feature branch; build/test pending | Executor implementation commit `a8747400ade88d3d90c1b971fd4065d7f66ebe3c` copies the `.safetensors` model to the mapped ComfyUI folder and the complete `.safetensors.json` sidecar to the matching Gallery archive folder. Static source review completed; owner build and tests pending. |
 
 A prior successful build does not verify a later, different source snapshot. Keep owner-reported results tied to the branch/commit that was tested.
 
