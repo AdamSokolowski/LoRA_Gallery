@@ -90,4 +90,19 @@ Never infer successful build/test from generated code, a ZIP, or a commit. Recor
 
 ## Documentation rules
 
-Keep documents focused and link rather than duplicate. Give every requirement, ADR, Stage, and test a stable ID. A test records input, setup, operation, expected output, assertions, and verification status. Record actual outcomes only when supplied by the owner or directly verified. Update PROJECT_STATE.md after meaningful milestones. Do not delete history; mark it superseded when needed. Documentation language is English.
+Keep documents focused and link rather than duplicate. Give every requirement, ADR, Stage, and test a stable ID while it is active. A test records input, setup, operation, expected output, assertions, and verification status. Record actual outcomes only when supplied by the owner or directly verified. Update PROJECT_STATE.md after meaningful milestones. Documentation language is English.
+
+## Test scenario authoring
+
+- Separate descriptive `Input Data` from concrete `Example Input Data Values`.
+- In `Example Input Data Values`, list complete, fully qualified paths for the actual source files. Include exact filenames and extensions, relevant JSON contents, and only the settings needed to reproduce the scenario that are not inferable from the paths (for example `GalleryPath`, `ComfyUiLoraPath`, and the `LoraSubfolders` mapping).
+- Do not repeat source-root names, LoRA folder names, image base names, or extensions as separate bullets when those values are already explicit in the listed full paths.
+- Treat shared path/name conventions in `TESTING_GUIDE.md` as authoring defaults for generating deterministic examples, not as boilerplate that must be copied into every test.
+- In `Expected Output Values`, list exact destination paths and explicitly identify required absent outputs or files that must remain unchanged. Avoid repeating path components as separate values.
+- Use the smallest fixture that proves the behavior. Add multiple image sets only when the scenario needs to verify behavior across multiple ImportItems or another count-dependent condition.
+
+## Test scenario lifecycle
+
+- Keep active test IDs sequential within a Stage.
+- Before a scenario has been executed and has no owner-reported result or other history that must be retained, remove it when its coverage is redundant and renumber subsequent active scenarios to keep the sequence continuous. Update every affected reference in the Stage document, test catalog, and Project State.
+- Preserve a scenario's ID and execution record once actual test history or owner-reported evidence is attached, or when an external reference makes the ID part of the project history. In that case, use `Superseded` only when retaining the record is useful; do not keep an unexecuted redundant test solely to preserve its number.

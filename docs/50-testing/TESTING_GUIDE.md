@@ -8,35 +8,47 @@
 
 One scenario can serve as both Acceptance and Regression after the first successful result. Its expected result remains normative; its execution history is recorded separately.
 
-## Standard example paths for Windows Civitai Archive tests
+## Fixture authoring conventions for Windows Civitai Archive tests
 
-Unless a scenario explicitly needs a different layout, use these documentation fixture values:
+Use the following values as defaults when generating deterministic Civitai Archive test fixtures, unless a scenario has a reason to vary them:
 
-- Civitai Archive source root: `X:\CivitAI_Archive_Source_Folder\`
+- Source archive root: `X:\CivitAI_Archive_Source_Folder\`
 - `GalleryPath = Y:\Gallery_DB_Target_Folder`
 - `ComfyUiLoraPath = Y:\ComfyUI\models\loras\imported`
 - Example LoRA folder: `Ch_Anima_V1`
-- Example image base name: `image_001` (with an explicit extension such as `.jpeg`)
+- Default image filename: `image_001.jpeg`; use `image_002.jpeg` for a second image in the same fixture.
 - Example sidecar property: `"baseModel": "Anima"`
-- Example mapping: `Anima -> anima`
+- Example `LoraSubfolders` mapping: `Anima -> anima`
 
-For example, the model and sidecar source paths are:
+These values are **authoring conventions**, not a mandatory checklist to repeat in every test scenario. When documenting a concrete test, let the complete paths communicate the source root, LoRA folder, image basename, and extension. Do not add separate bullets that restate those same values.
+
+For example, list the actual files directly:
 
 ~~~text
 X:\CivitAI_Archive_Source_Folder\Ch_Anima_V1.safetensors
 X:\CivitAI_Archive_Source_Folder\Ch_Anima_V1\Ch_Anima_V1.safetensors.json
+X:\CivitAI_Archive_Source_Folder\Ch_Anima_V1\Images\Thumbnails\image_001.jpeg
+X:\CivitAI_Archive_Source_Folder\Ch_Anima_V1\Images\Metadata\image_001.jpeg.json
+X:\CivitAI_Archive_Source_Folder\Ch_Anima_V1\Images\Full\image_001.jpeg
 ~~~
 
-The corresponding destination examples are:
+Then include the relevant file content and only the independent settings needed to reproduce the test, for example:
+
+~~~json
+{
+  "baseModel": "Anima"
+}
+~~~
 
 ~~~text
-Y:\Gallery_DB_Target_Folder\Civitai Archive\Ch_Anima_V1\Ch_Anima_V1.safetensors.json
-Y:\ComfyUI\models\loras\imported\anima\Ch_Anima_V1.safetensors
+GalleryPath = Y:\Gallery_DB_Target_Folder
+ComfyUiLoraPath = Y:\ComfyUI\models\loras\imported
+LoraSubfolders: Anima -> anima
 ~~~
 
-These are deterministic **example fixture paths**, not assumptions about the owner's actual drive layout. A test must explicitly list its image fixtures under `Images\Thumbnails` and `Images\Metadata`; use `image_001.jpeg` as the default sample filename unless there is a reason to vary it. Include `Images\Full` only when the scenario tests Full-file handling or wants to represent a complete image set. Full is optional in the Civitai archive contract.
+The paths above are deterministic documentation fixtures, not assumptions about the owner's actual drive layout. Include `Images\Full` only when a scenario tests Full-file handling or needs to represent a Full file that is present. Civitai Full is optional. State explicitly when an optional Full file is intentionally absent and that absence affects the expected result.
 
-Use the smallest number of input files that can prove the behavior. For example, two image sets are sufficient to test that one LoRA model is transferred once per LoRA folder; a larger set is not necessary unless the scenario is a load/performance test or exercises a count-dependent defect. For a test with independent error cases, use one minimal image set per case and vary only the input condition under test.
+Use the smallest fixture that proves the behavior. Two image sets are sufficient to verify that one model/sidecar pair is transferred once across multiple image ImportItems. A larger count is unnecessary unless the scenario is a load/performance test or exercises a count-dependent defect. For independent error cases, use one minimal image set per case and vary only the condition under test.
 
 ## Before running a scenario
 

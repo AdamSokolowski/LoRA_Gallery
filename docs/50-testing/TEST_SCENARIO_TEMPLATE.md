@@ -20,7 +20,9 @@ Describe the fixture, relevant relationships between files, and why those inputs
 
 ## Example Input Data Values
 
-Provide exact sample paths, filenames/extensions, JSON content or relevant properties, settings values, initial destination contents, and hashes where applicable. Use the shared [Windows import test-path conventions](TESTING_GUIDE.md#standard-example-paths-for-windows-civitai-archive-tests) unless the scenario requires another layout. Mark optional or intentionally absent files explicitly.
+List complete, fully qualified paths for the actual source files, exact relevant JSON contents, and initial destination files or hashes when applicable. Include only settings that are needed to reproduce the scenario and cannot be inferred from the paths, such as `GalleryPath`, `ComfyUiLoraPath`, or a relevant `LoraSubfolders` mapping. Mark optional or intentionally absent files explicitly.
+
+Use the shared [Civitai Archive fixture authoring conventions](TESTING_GUIDE.md#fixture-authoring-conventions-for-windows-civitai-archive-tests) as defaults when generating examples. They are not a checklist to copy into every scenario: do not separately repeat the source root, LoRA folder name, image basename, or extension when those are already evident from the complete paths. The path list is the authoritative statement of which files exist.
 
 ## Setup
 
@@ -36,7 +38,7 @@ Describe the required behavior and outcome without repeating every path. Make cl
 
 ## Expected Output Values
 
-List the exact destination paths, filenames, relevant file contents, expected database values/statuses, and expected user-visible result. For negative cases, explicitly list files that must not be created or overwritten.
+List the exact destination paths and filenames, relevant file contents, expected database values/statuses, and expected user-visible result. Explicitly list full paths for files that must not be created or overwritten. Do not add separate values for path components already evident from the complete paths.
 
 ## Assertions
 

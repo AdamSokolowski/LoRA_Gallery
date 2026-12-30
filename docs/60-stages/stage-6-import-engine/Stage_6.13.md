@@ -40,9 +40,9 @@ The sidecar remains in the Gallery archive. It is not placed next to the model i
 
 - Requirements: REQ-CIV-007, REQ-CIV-009 through REQ-CIV-012, REQ-SET-004.
 - Decision: [ADR-IMP-005](../../30-technical-decisions/ADR-IMP-005.md).
-- Acceptance/regression scenarios: S6.13-T01 (paths and mapping, one image set), S6.13-T02 (one model transfer across two image ImportItems), S6.13-T03 (independent model-input, mapping, idempotency, and conflict cases).
+- Acceptance/regression scenarios: S6.13-T01 (two image ImportItems in one LoRA folder, one image with Full and one without, and exactly one model/sidecar transfer); S6.13-T02 (independent missing-asset, metadata, mapping, idempotency, and destination-conflict cases).
 
-Test scenarios use the shared example fixture roots documented in the [Testing Guide](../../50-testing/TESTING_GUIDE.md#standard-example-paths-for-windows-civitai-archive-tests). Keep fixtures minimal: one image set for single-model cases and two image sets only when verifying that a model is copied once across multiple ImportItems. Larger image counts belong in a separate load/performance test.
+Test scenarios use the shared fixture authoring defaults documented in the [Testing Guide](../../50-testing/TESTING_GUIDE.md#fixture-authoring-conventions-for-windows-civitai-archive-tests). The concrete scenario files list complete source/destination paths and only independent settings or file contents; they do not repeat folder names and filename components already visible in those paths.
 
 ## Verification
 
