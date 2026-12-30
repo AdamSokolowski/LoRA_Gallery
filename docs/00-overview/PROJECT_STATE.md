@@ -2,7 +2,7 @@
 
 > Documentation update: 2026-12-30.
 > Repository: AdamSokolowski/LoRA_Gallery.
-> Stage 6.12 code snapshot reported tested by the project owner: 7b006c253e37e9304ae6d104bff17a9606b01d3c. This was the task branch HEAD before the acceptance-result documentation commits; resolve the live branch HEAD at the start of the next task.
+> Stage 6.12 was integrated into dev by PR #1 (squash merge) at 35f7f9b8690f8ff09a6bf9deebbedd1d5d54279a. The owner-reported test snapshot was 7b006c253e37e9304ae6d104bff17a9606b01d3c.
 
 ## Branch selection
 
@@ -10,14 +10,14 @@
 |---|---|
 | Production branch | main |
 | Development integration branch | dev |
-| Active task branch | feature/stage-6.12-civitai-metadata |
-| Active task branch purpose | Stage 6.12 — preserve the complete image filename in Civitai metadata destinations |
-| Active task branch base | dev at ae6ef98e288c505c4ae46fa2ea8da6ce25d88f29 |
-| Task branch status | Implementation accepted and owner tests passed; PR/integration pending |
+| Active task branch | None — Stage 6.12 completed and integrated |
+| Active task branch purpose | No active task branch selected |
+| Completed task branch | feature/stage-6.12-civitai-metadata (based on dev at ae6ef98e288c505c4ae46fa2ea8da6ce25d88f29) |
+| Integration status | Stage 6.12 merged into dev by PR #1; merge commit 35f7f9b8690f8ff09a6bf9deebbedd1d5d54279a |
 | Next planned implementation Stage | Stage 6.13 — Civitai safetensors and sidecar transfer to ComfyUI |
 | Next planned feature branch | feature/stage-6.13-safetensors-transfer (not created) |
 
-**Important:** main is production-only. All feature/fix/docs branches merge into dev. Only dev may merge into main. Stage 6.12 was implemented on a feature branch created from the recorded dev commit. The branch has not yet been integrated into dev.
+**Important:** main is production-only. All feature/fix/docs branches merge into dev. Only dev may merge into main. Stage 6.12 was integrated from its feature branch through PR #1. The feature branch is retained; no branch deletion was requested.
 
 Branch selection procedure: [Branch Policy](BRANCH_POLICY.md).
 
@@ -35,7 +35,7 @@ Branch selection procedure: [Branch Policy](BRANCH_POLICY.md).
 | Local import | Tested successfully in a later round | Owner confirmation; detailed scenario/result should be copied into test record |
 | Stage 6.12 / S6.12-T01 | Passed | Owner reported the test passed according to its expected behavior on task branch snapshot 7b006c253e37e9304ae6d104bff17a9606b01d3c on 2026-12-30 |
 | Stage 6.12 / S6.12-T02 | Passed | Owner reported the test passed according to its expected behavior on task branch snapshot 7b006c253e37e9304ae6d104bff17a9606b01d3c on 2026-12-30 |
-| Inspected Stage 6.12 source snapshot | Build/test verification reported by owner | Both Stage 6.12 scenarios passed; detailed directory/database/hash evidence was not supplied |
+| Stage 6.12 integrated snapshot on dev | Integrated; no post-merge owner build reported | Code was merged by PR #1. S6.12-T01 and S6.12-T02 passed on the feature-branch code snapshot; detailed database/hash evidence was not supplied |
 
 A prior successful build does not verify a later, different source snapshot. Keep owner-reported results tied to the branch/commit that was tested.
 
@@ -58,7 +58,7 @@ A prior successful build does not verify a later, different source snapshot. Kee
 
 | ID | Issue | Evidence / next action |
 |---|---|---|
-| OPEN-IMP-001 | Civitai metadata destination name previously dropped the image extension | Resolved in Stage 6.12 on the accepted feature branch; pending integration into dev. |
+| OPEN-IMP-001 | Civitai metadata destination name previously dropped the image extension | Resolved and integrated into dev by PR #1 at 35f7f9b8690f8ff09a6bf9deebbedd1d5d54279a. Owner-reported tests S6.12-T01 and S6.12-T02 passed on the feature-branch code snapshot. |
 | OPEN-IMP-002 | Civitai safetensors and sidecar are not copied to ComfyUI | Executor handles image sets only. Design archive-level model discovery, Base Model mapping, conflict/rollback, then implement in Stage 6.13. |
 | OPEN-IMP-003 | Full-to-Thumbnail gallery fallback is absent | MainWindow is a placeholder. Implement in the gallery stage. |
 | OPEN-IMP-004 | Completed imports are not registered in Images | Current executor updates ImportJobs/ImportItems only. Define DB registration/reconciliation. |
@@ -67,11 +67,10 @@ A prior successful build does not verify a later, different source snapshot. Kee
 
 ## Next work
 
-1. Obtain owner authorization to create a PR from feature/stage-6.12-civitai-metadata into dev; do not merge to main.
-2. After integration, verify the resulting dev snapshot and reconcile Project State on dev.
-3. Start Stage 6.13 on a new feature branch from the latest dev: copy the Civitai .safetensors model and its sidecar to the configured ComfyUI directory, apply the LoraSubfolders Base Model mapping, and define duplicate/conflict and rollback behavior.
-4. Resolve the schema/gallery contract for Full-absent items.
-5. Integrate successful imports with the Images index.
+1. For the next implementation task, create a new feature branch from the then-current dev HEAD; do not reuse the completed Stage 6.12 branch for unrelated work.
+2. Continue with Stage 6.13 on a new feature branch: copy the Civitai .safetensors model and its sidecar to the configured ComfyUI directory, apply the LoraSubfolders Base Model mapping, and define duplicate/conflict and rollback behavior.
+3. Resolve the schema/gallery contract for Full-absent items.
+4. Integrate successful imports with the Images index.
 
 ## Update rule
 
