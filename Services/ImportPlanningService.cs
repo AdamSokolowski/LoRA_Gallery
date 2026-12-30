@@ -84,8 +84,9 @@ public sealed class ImportPlanningService
 
                 fullRelativePath = Path.ChangeExtension(relativeWithoutExtension, fullExtension)
                     ?? relativeWithoutExtension + fullExtension;
-                metadataRelativePath = Path.ChangeExtension(relativeWithoutExtension, ".json")
-                    ?? relativeWithoutExtension + ".json";
+                // Preserve the complete thumbnail filename before the metadata suffix:
+                // image_001.jpeg -> image_001.jpeg.json.
+                metadataRelativePath = source.RelativePath + ".json";
                 thumbnailRelativePath = source.RelativePath;
             }
             else

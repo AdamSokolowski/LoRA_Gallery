@@ -86,10 +86,11 @@ public sealed class ImportConflictResolutionService
         EnsureConflict(item);
 
         List<ImportItemRecord> allItems = _imports.GetItems(jobId).ToList();
-        if (DestinationSetReservedByAnotherItem(item, safeName, allItems))
+        bool civitai = IsCivitaiJob(jobId);
+        if (DestinationSetReservedByAnotherItem(item, safeName, allItems, civitai))
             throw new IOException($"Nazwa „{safeName}” jest już zarezerwowana przez inny element tego importu lub istnieje w katalogu docelowym.");
 
-        ApplyResolvedBaseName(item, safeName);
+        ApplyResolvedBaseName(item, safeName, civitai);
         item.Resolution = ImportConflictResolution.ManualRename;
         item.Status = "Planned";
         item.UpdatedAtUtc = DateTime.UtcNow;
@@ -102,6 +103,7 @@ public sealed class ImportConflictResolutionService
         EnsureConflict(item);
 
         List<ImportItemRecord> allItems = _imports.GetItems(jobId).ToList();
+        bool civitai = IsCivitaiJob(jobId);
         string original = item.ResolvedBaseName ?? item.PlannedBaseName;
         string stem = Path.GetFileNameWithoutExtension(original);
         string candidate;
@@ -111,9 +113,9 @@ public sealed class ImportConflictResolutionService
         {
             candidate = $"{stem} ({index++})";
         }
-        while (DestinationSetReservedByAnotherItem(item, candidate, allItems));
+        while (DestinationSetReservedByAnotherItem(item, candidate, allItems, civitai));
 
-        ApplyResolvedBaseName(item, candidate);
+        ApplyResolvedBaseName(item, candidate, civitai);
         item.Resolution = ImportConflictResolution.AddIndex;
         item.Status = "Planned";
         item.UpdatedAtUtc = DateTime.UtcNow;
@@ -186,7 +188,14 @@ public sealed class ImportConflictResolutionService
         return name;
     }
 
-    private static void ApplyResolvedBaseName(ImportItemRecord item, string baseName)
+    private bool IsCivitaiJob(string jobId)
+    {
+        ImportJobRecord job = _imports.GetJob(jobId)
+            ?? throw new InvalidOperationException($"Nie znaleziono zadania importu: {jobId}");
+        return string.Equals(job.SourceType, "Civitai", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static void ApplyResolvedBaseName(ImportItemRecord item, string baseName, bool civitai)
     {
         string fullDirectory = Path.GetDirectoryName(item.PlannedFullPath)
             ?? throw new InvalidOperationException("Brak katalogu Full.");
@@ -195,16 +204,22 @@ public sealed class ImportConflictResolutionService
         string thumbnailDirectory = Path.GetDirectoryName(item.PlannedThumbnailPath)
             ?? throw new InvalidOperationException("Brak katalogu Thumbnails.");
 
+        string thumbnailExtension = Path.GetExtension(item.PlannedThumbnailPath);
+        string metadataFileName = civitai
+            ? baseName + thumbnailExtension + ".json"
+            : baseName + ".json";
+
         item.ResolvedBaseName = baseName;
         item.PlannedFullPath = Path.Combine(fullDirectory, baseName + Path.GetExtension(item.PlannedFullPath));
-        item.PlannedMetadataPath = Path.Combine(metadataDirectory, baseName + ".json");
-        item.PlannedThumbnailPath = Path.Combine(thumbnailDirectory, baseName + Path.GetExtension(item.PlannedThumbnailPath));
+        item.PlannedMetadataPath = Path.Combine(metadataDirectory, metadataFileName);
+        item.PlannedThumbnailPath = Path.Combine(thumbnailDirectory, baseName + thumbnailExtension);
     }
 
     private static bool DestinationSetReservedByAnotherItem(
         ImportItemRecord current,
         string baseName,
-        IReadOnlyList<ImportItemRecord> allItems)
+        IReadOnlyList<ImportItemRecord> allItems,
+        bool civitai)
     {
         string fullDirectory = Path.GetDirectoryName(current.PlannedFullPath)
             ?? throw new InvalidOperationException("Brak katalogu Full.");
@@ -214,7 +229,10 @@ public sealed class ImportConflictResolutionService
             ?? throw new InvalidOperationException("Brak katalogu Thumbnails.");
 
         string full = Path.GetFullPath(Path.Combine(fullDirectory, baseName + Path.GetExtension(current.PlannedFullPath)));
-        string metadata = Path.GetFullPath(Path.Combine(metadataDirectory, baseName + ".json"));
+        string metadataFileName = civitai
+            ? baseName + Path.GetExtension(current.PlannedThumbnailPath) + ".json"
+            : baseName + ".json";
+        string metadata = Path.GetFullPath(Path.Combine(metadataDirectory, metadataFileName));
         string thumbnail = Path.GetFullPath(Path.Combine(thumbnailDirectory, baseName + Path.GetExtension(current.PlannedThumbnailPath)));
 
         // In Link mode the Full entry is a .lnk file. Check both forms so the
