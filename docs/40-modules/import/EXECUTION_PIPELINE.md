@@ -34,3 +34,9 @@
 The prepared destination metadata filename is taken from the plan, so the planner's current incorrect name propagates to execution. Conflict resolution can also replace it with a base-name-only JSON path. Safetensors/model sidecar transfer is not part of this executor. Database registration of the imported image is not performed here.
 
 Review rollback behavior carefully when adding more than one artifact per archive/LoRA. A Civitai model file plus sidecar should be part of a defined recoverable model-level operation.
+
+## Stage 6.13 — Archive-level model transfer
+
+After image ImportItems are processed, the executor groups Civitai items by their source LoRA folder and processes each folder once. The matching model is expected beside the LoRA folder, named after that folder with the `.safetensors` suffix; the matching sidecar is inside the LoRA folder and retains the complete `.safetensors.json` filename.
+
+The sidecar is copied to the corresponding Gallery archive LoRA destination. The model alone is copied to `ComfyUiLoraPath` plus the case-insensitive `baseModel` mapping from `AppSettings.LoraSubfolders`. The sidecar is never copied to ComfyUI. Both outputs are staged before commit; identical existing files are idempotent, while different existing content is an explicit model-level failure. See [ADR-IMP-005](../../30-technical-decisions/ADR-IMP-005.md).
