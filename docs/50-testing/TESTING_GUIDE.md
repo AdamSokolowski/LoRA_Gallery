@@ -8,6 +8,36 @@
 
 One scenario can serve as both Acceptance and Regression after the first successful result. Its expected result remains normative; its execution history is recorded separately.
 
+## Standard example paths for Windows Civitai Archive tests
+
+Unless a scenario explicitly needs a different layout, use these documentation fixture values:
+
+- Civitai Archive source root: `X:\CivitAI_Archive_Source_Folder\`
+- `GalleryPath = Y:\Gallery_DB_Target_Folder`
+- `ComfyUiLoraPath = Y:\ComfyUI\models\loras\imported`
+- Example LoRA folder: `Ch_Anima_V1`
+- Example image base name: `image_001` (with an explicit extension such as `.jpeg`)
+- Example sidecar property: `"baseModel": "Anima"`
+- Example mapping: `Anima -> anima`
+
+For example, the model and sidecar source paths are:
+
+~~~text
+X:\CivitAI_Archive_Source_Folder\Ch_Anima_V1.safetensors
+X:\CivitAI_Archive_Source_Folder\Ch_Anima_V1\Ch_Anima_V1.safetensors.json
+~~~
+
+The corresponding destination examples are:
+
+~~~text
+Y:\Gallery_DB_Target_Folder\Civitai Archive\Ch_Anima_V1\Ch_Anima_V1.safetensors.json
+Y:\ComfyUI\models\loras\imported\anima\Ch_Anima_V1.safetensors
+~~~
+
+These are deterministic **example fixture paths**, not assumptions about the owner's actual drive layout. A test must explicitly list its image fixtures under `Images\Thumbnails` and `Images\Metadata`; use `image_001.jpeg` as the default sample filename unless there is a reason to vary it. Include `Images\Full` only when the scenario tests Full-file handling or wants to represent a complete image set. Full is optional in the Civitai archive contract.
+
+Use the smallest number of input files that can prove the behavior. For example, two image sets are sufficient to test that one LoRA model is transferred once per LoRA folder; a larger set is not necessary unless the scenario is a load/performance test or exercises a count-dependent defect. For a test with independent error cases, use one minimal image set per case and vary only the input condition under test.
+
 ## Before running a scenario
 
 1. Read the referenced requirements and ADRs.
