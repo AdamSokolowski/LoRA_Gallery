@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-31
-- **Related requirements:** REQ-CIV-007; REQ-CIV-009 through REQ-CIV-015; REQ-SET-004
+- **Related requirements:** REQ-CIV-007; REQ-CIV-009 through REQ-CIV-016; REQ-SET-004
 
 ## Context
 
@@ -20,7 +20,7 @@ For a LoRA named Ch_Anima_V1:
 
 1. Read a non-empty top-level baseModel string from a valid sidecar.
 2. If unavailable, scan image Metadata JSON companions belonging to the same LoRA in deterministic ordinal path order and use the first non-empty model.baseModel string.
-3. If no usable value exists, warn and skip only the model copy. Preserve any existing sidecar.
+3. If no usable value exists, warn and skip only the model transfer. Preserve any existing sidecar.
 4. If the Base Model key is not configured, prompt the user to select an existing mapped folder, the ComfyUI root, a new relative folder, or skip model import. Persist a selected mapping in settings.json.
 
 ## Conflict and safety policy
