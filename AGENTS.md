@@ -75,6 +75,7 @@ Never infer successful build/test from generated code, a ZIP, or a commit. Recor
 - Normalize filesystem paths and prevent destination traversal outside Gallery_Path.
 - Local and Civitai are separate source contracts.
 - Civitai Archive source files are immutable. Local Move may remove a source only after the destination set is committed.
+- Civitai Archive import is copy-only throughout development and acceptance testing: copy image assets, model files, and sidecars; never delete, rename, rewrite, or move source files. Any future Civitai move mode requires a separate approved requirement and decision.
 - Never overwrite silently. Apply explicit conflict decisions and preserve recoverable backups on failure.
 - Metadata JSON is authoritative; SQLite is the index unless an approved decision changes this.
 - Preserve user files and existing project behavior. Avoid unrelated refactoring or schema changes.
