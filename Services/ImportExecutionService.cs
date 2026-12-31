@@ -29,7 +29,7 @@ public sealed class ImportExecutionService
 
     public int ExecuteJob(string jobId) => ExecuteJobDetailed(jobId).ImportedCount;
 
-    public ImportExecutionResult ExecuteJobDetailed(string jobId)
+    public ImportExecutionResult ExecuteJobDetailed(string jobId, Func<string, string?>? resolveUnknownBaseModel = null)
     {
         if (string.IsNullOrWhiteSpace(jobId))
             throw new ArgumentException("JobId nie może być pusty.", nameof(jobId));
@@ -79,9 +79,11 @@ public sealed class ImportExecutionService
         // independently of the number of image ImportItems in that folder.
         if (string.Equals(job.SourceType, "Civitai", StringComparison.OrdinalIgnoreCase))
         {
-            (int modelFailures, List<string> modelErrors) = CopyCivitaiModels(items);
+            (int modelFailures, int modelWarnings, List<string> modelMessages) =
+                CopyCivitaiModels(items, resolveUnknownBaseModel);
             failed += modelFailures;
-            errors.AddRange(modelErrors);
+            skipped += modelWarnings;
+            errors.AddRange(modelMessages);
         }
 
         string finalStatus = failed > 0
@@ -260,11 +262,13 @@ public sealed class ImportExecutionService
         }
     }
 
-    private (int FailedCount, List<string> Errors) CopyCivitaiModels(
-        IReadOnlyList<ImportItemRecord> items)
+    private (int FailedCount, int WarningCount, List<string> Messages) CopyCivitaiModels(
+        IReadOnlyList<ImportItemRecord> items,
+        Func<string, string?>? resolveUnknownBaseModel)
     {
         int failed = 0;
-        var errors = new List<string>();
+        int warnings = 0;
+        var messages = new List<string>();
         var loraFolders = items
             .Select(item => new
             {
@@ -282,60 +286,126 @@ public sealed class ImportExecutionService
         {
             try
             {
-                CopyCivitaiModelPair(folder.SourceRoot!, folder.DestinationRoot!);
+                (int folderWarnings, List<string> folderMessages) =
+                    CopyCivitaiModelAssets(folder.SourceRoot, folder.DestinationRoot, items, resolveUnknownBaseModel);
+                warnings += folderWarnings;
+                messages.AddRange(folderMessages);
             }
             catch (Exception ex)
             {
                 failed++;
-                errors.Add($"LoRA {Path.GetFileName(folder.SourceRoot)}: {ex.Message}");
+                messages.Add($"LoRA {Path.GetFileName(folder.SourceRoot)}: {ex.Message}");
             }
         }
 
-        return (failed, errors);
+        return (failed, warnings, messages);
     }
 
-    private void CopyCivitaiModelPair(string loraRoot, string archiveDestinationRoot)
+    private (int WarningCount, List<string> Messages) CopyCivitaiModelAssets(
+        string loraRoot,
+        string archiveDestinationRoot,
+        IReadOnlyList<ImportItemRecord> items,
+        Func<string, string?>? resolveUnknownBaseModel)
     {
+        int warnings = 0;
+        var messages = new List<string>();
         var loraDirectory = new DirectoryInfo(loraRoot);
         string modelName = loraDirectory.Name;
         string modelFileName = modelName + ".safetensors";
         string sidecarFileName = modelFileName + ".json";
-
-        string sourceModel = Path.Combine(loraDirectory.Parent?.FullName
-            ?? throw new DirectoryNotFoundException("Nie można ustalić katalogu nadrzędnego archiwum."), modelFileName);
+        string sourceModel = Path.Combine(
+            loraDirectory.Parent?.FullName
+                ?? throw new DirectoryNotFoundException("Nie można ustalić katalogu nadrzędnego archiwum."),
+            modelFileName);
         string sourceSidecar = Path.Combine(loraDirectory.FullName, sidecarFileName);
+        string destinationSidecar = Path.Combine(archiveDestinationRoot, sidecarFileName);
+
+        // Sidecar preservation is independent from model availability and parsing.
+        if (File.Exists(sourceSidecar))
+        {
+            CopyFileWithoutOverwrite(sourceSidecar, destinationSidecar);
+        }
+        else
+        {
+            warnings++;
+            messages.Add($"LoRA {modelName}: brakuje sidecara {sidecarFileName}; modelBase będzie szukany w metadanych obrazów.");
+        }
 
         if (!File.Exists(sourceModel))
-            throw new FileNotFoundException("Nie znaleziono pliku modelu .safetensors.", sourceModel);
-        if (!File.Exists(sourceSidecar))
-            throw new FileNotFoundException("Nie znaleziono wymaganego sidecara .safetensors.json.", sourceSidecar);
+        {
+            warnings++;
+            messages.Add($"LoRA {modelName}: brakuje pliku {modelFileName}; sidecar (jeśli istniał) został obsłużony niezależnie.");
+            return (warnings, messages);
+        }
 
-        string baseModel = ReadBaseModel(sourceSidecar);
-        KeyValuePair<string, string>? mapping = _settings.LoraSubfolders
-            .FirstOrDefault(entry => string.Equals(entry.Key, baseModel, StringComparison.OrdinalIgnoreCase));
-        if (mapping is null || mapping.Value.Key is null)
-            throw new InvalidOperationException($"Base Model '{baseModel}' nie ma wpisu w LoraSubfolders.");
-        string? mappedFolder = mapping.Value.Value;
+        string? baseModel = null;
+        if (File.Exists(sourceSidecar))
+        {
+            try
+            {
+                baseModel = ReadBaseModelFromSidecar(sourceSidecar);
+                if (baseModel is null)
+                    throw new InvalidDataException("Sidecar nie zawiera niepustej właściwości 'baseModel'.");
+            }
+            catch (Exception ex) when (ex is JsonException or InvalidDataException or IOException)
+            {
+                warnings++;
+                messages.Add($"LoRA {modelName}: sidecar nie dostarczył poprawnego baseModel ({ex.Message}); użyto metadanych obrazu.");
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(baseModel))
+        {
+            baseModel = FindBaseModelInImageMetadata(loraRoot, items);
+            if (string.IsNullOrWhiteSpace(baseModel))
+            {
+                warnings++;
+                messages.Add($"LoRA {modelName}: nie znaleziono model.baseModel w metadanych obrazów; model nie został skopiowany.");
+                return (warnings, messages);
+            }
+        }
+
+        string? mappedFolder = _settings.LoraSubfolders
+            .Where(entry => string.Equals(entry.Key, baseModel, StringComparison.OrdinalIgnoreCase))
+            .Select(entry => entry.Value)
+            .FirstOrDefault();
+
+        if (mappedFolder is null)
+        {
+            string? userChoice = resolveUnknownBaseModel is null
+                ? null
+                : System.Windows.Application.Current.Dispatcher.Invoke(() => resolveUnknownBaseModel(baseModel));
+
+            if (userChoice is null)
+            {
+                warnings++;
+                messages.Add($"LoRA {modelName}: pominięto import modelu — brak mapowania dla baseModel '{baseModel}'.");
+                return (warnings, messages);
+            }
+
+            ValidateMappedFolder(userChoice);
+            _settings.LoraSubfolders[baseModel] = userChoice;
+            new SettingsService().Save(_settings);
+            mappedFolder = userChoice;
+        }
 
         string comfyRoot = Path.GetFullPath(_settings.ComfyUiLoraPath);
         string modelDestinationDirectory = string.IsNullOrWhiteSpace(mappedFolder)
             ? comfyRoot
             : Path.GetFullPath(Path.Combine(comfyRoot, mappedFolder));
-
         EnsureInsideRoot(comfyRoot, modelDestinationDirectory);
-        string modelDestination = Path.Combine(modelDestinationDirectory, modelFileName);
+        string destinationModel = Path.Combine(modelDestinationDirectory, modelFileName);
+        CopyFileWithoutOverwrite(sourceModel, destinationModel);
 
-        // The sidecar belongs to the Civitai Archive LoRA folder, not ComfyUI.
-        string archiveSidecarDestination = Path.Combine(archiveDestinationRoot, sidecarFileName);
-
-        CopyPairWithoutOverwrite(
-            sourceSidecar, archiveSidecarDestination,
-            sourceModel, modelDestination);
+        return (warnings, messages);
     }
 
-    private static string ReadBaseModel(string sidecarPath)
+    private static string? ReadBaseModelFromSidecar(string sidecarPath)
     {
         using JsonDocument document = JsonDocument.Parse(File.ReadAllText(sidecarPath));
+        if (document.RootElement.ValueKind != JsonValueKind.Object)
+            return null;
+
         foreach (JsonProperty property in document.RootElement.EnumerateObject())
         {
             if (string.Equals(property.Name, "baseModel", StringComparison.OrdinalIgnoreCase) &&
@@ -347,63 +417,75 @@ public sealed class ImportExecutionService
             }
         }
 
-        throw new InvalidDataException("Sidecar nie zawiera niepustej właściwości 'baseModel'.");
+        return null;
     }
 
-    private static void CopyPairWithoutOverwrite(
-        string sourceSidecar,
-        string destinationSidecar,
-        string sourceModel,
-        string destinationModel)
+    private static string? FindBaseModelInImageMetadata(
+        string loraRoot,
+        IReadOnlyList<ImportItemRecord> items)
     {
-        EnsureDestinationCompatible(sourceSidecar, destinationSidecar);
-        EnsureDestinationCompatible(sourceModel, destinationModel);
-
-        string sidecarDirectory = Path.GetDirectoryName(destinationSidecar)
-            ?? throw new InvalidOperationException("Brak katalogu docelowego sidecara.");
-        string modelDirectory = Path.GetDirectoryName(destinationModel)
-            ?? throw new InvalidOperationException("Brak katalogu docelowego modelu.");
-
-        Directory.CreateDirectory(sidecarDirectory);
-        Directory.CreateDirectory(modelDirectory);
-
-        string token = Guid.NewGuid().ToString("N");
-        string stagedSidecar = Path.Combine(sidecarDirectory, ".stage6-13-" + token + ".sidecar");
-        string stagedModel = Path.Combine(modelDirectory, ".stage6-13-" + token + ".model");
-        bool sidecarCommitted = false;
-        bool modelCommitted = false;
-
-        try
+        foreach (ImportItemRecord item in items
+            .Where(item => string.Equals(
+                new FileInfo(item.SourcePath).Directory?.Parent?.Parent?.FullName,
+                loraRoot, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(item => item.SourcePath, StringComparer.OrdinalIgnoreCase))
         {
-            if (!File.Exists(destinationSidecar))
-                File.Copy(sourceSidecar, stagedSidecar, overwrite: false);
-            if (!File.Exists(destinationModel))
-                File.Copy(sourceModel, stagedModel, overwrite: false);
+            string? metadataPath = FindCivitaiMetadataCompanion(item.SourcePath);
+            if (metadataPath is null)
+                continue;
 
-            if (File.Exists(stagedSidecar))
+            try
             {
-                File.Move(stagedSidecar, destinationSidecar);
-                sidecarCommitted = true;
+                using JsonDocument document = JsonDocument.Parse(File.ReadAllText(metadataPath));
+                if (document.RootElement.ValueKind != JsonValueKind.Object ||
+                    !document.RootElement.TryGetProperty("model", out JsonElement model) ||
+                    model.ValueKind != JsonValueKind.Object ||
+                    !model.TryGetProperty("baseModel", out JsonElement baseModel) ||
+                    baseModel.ValueKind != JsonValueKind.String)
+                    continue;
+
+                string? value = baseModel.GetString();
+                if (!string.IsNullOrWhiteSpace(value))
+                    return value.Trim();
             }
-
-            if (File.Exists(stagedModel))
+            catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
             {
-                File.Move(stagedModel, destinationModel);
-                modelCommitted = true;
+                // Continue in deterministic path order until a usable metadata file is found.
             }
         }
-        catch
+
+        return null;
+    }
+
+    private static void ValidateMappedFolder(string mappedFolder)
+    {
+        if (string.IsNullOrWhiteSpace(mappedFolder))
+            return;
+
+        if (Path.IsPathRooted(mappedFolder) ||
+            mappedFolder.Split(new[] { '/', '\\\\' }, StringSplitOptions.RemoveEmptyEntries)
+                .Any(part => part is "." or ".."))
+            throw new ArgumentException("Nazwa podkatalogu musi być względna i nie może zawierać segmentów '.' ani '..'.");
+    }
+
+    private static void CopyFileWithoutOverwrite(string source, string destination)
+    {
+        EnsureDestinationCompatible(source, destination);
+        if (File.Exists(destination))
+            return;
+
+        string directory = Path.GetDirectoryName(destination)
+            ?? throw new InvalidOperationException("Brak katalogu docelowego.");
+        Directory.CreateDirectory(directory);
+        string staged = Path.Combine(directory, ".stage6-13-" + Guid.NewGuid().ToString("N") + ".tmp");
+        try
         {
-            if (sidecarCommitted)
-                TryDelete(destinationSidecar);
-            if (modelCommitted)
-                TryDelete(destinationModel);
-            throw;
+            File.Copy(source, staged, overwrite: false);
+            File.Move(staged, destination);
         }
         finally
         {
-            TryDelete(stagedSidecar);
-            TryDelete(stagedModel);
+            TryDelete(staged);
         }
     }
 
