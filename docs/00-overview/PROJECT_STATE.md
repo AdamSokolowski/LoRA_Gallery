@@ -62,7 +62,7 @@ A prior successful build does not verify a later, different source snapshot. Kee
 | ID | Issue | Evidence / next action |
 |---|---|---|
 | OPEN-IMP-001 | Civitai metadata destination name previously dropped the image extension | Resolved and integrated into dev by PR #1 at 35f7f9b8690f8ff09a6bf9deebbedd1d5d54279a. Owner-reported tests S6.12-T01 and S6.12-T02 passed on the feature-branch code snapshot. |
-| OPEN-IMP-002 | Stage 6.13 model/sidecar transfer requires owner verification and integration | Updated on `feature/stage-6.13-safetensors-transfer`; build and S6.13-T01..T02 pending. Model and sidecar are independent; image metadata fallback and interactive unknown mapping are implemented. Civitai source remains copy-only. |
+| OPEN-IMP-002 | Stage 6.13 Civitai move behavior requires owner verification and integration | Updated on `feature/stage-6.13-safetensors-transfer`; owner build and S6.13-T01..T03 rerun pending. Image sets, model, and sidecar move independently after destination commit; conflicting/failed assets remain at source. |
 | OPEN-IMP-003 | Full-to-Thumbnail gallery fallback is absent | MainWindow is a placeholder. Implement in the gallery stage. |
 | OPEN-IMP-004 | Completed imports are not registered in Images | Current executor updates ImportJobs/ImportItems only. Define DB registration/reconciliation. |
 | OPEN-IMP-005 | Schema representation of missing Full is unresolved | FullRelativePath is NOT NULL. Decide whether to store the Thumbnail fallback there, alter schema, or add explicit availability. |
