@@ -91,7 +91,7 @@ public sealed class ImportExecutionService
             : skipped > 0 ? "CompletedWithWarnings" : "Completed";
 
         string summary =
-            $"Zakończono: {succeeded}; błędy: {failed}; pominięte (konflikty lub wcześniejszy status): {skipped}.";
+            $"Zakończono: {succeeded}; błędy: {failed}; ostrzeżenia/pominięte: {skipped}.";
 
         _imports.FinishJob(jobId, finalStatus, summary);
 
