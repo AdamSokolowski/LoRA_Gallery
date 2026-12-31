@@ -1,6 +1,6 @@
 # Project State
 
-> Documentation update: 2026-12-30.
+> Documentation update: 2026-12-31.
 > Repository: AdamSokolowski/LoRA_Gallery.
 > Stage 6.12 was integrated into dev by PR #1 (squash merge) at 35f7f9b8690f8ff09a6bf9deebbedd1d5d54279a. The owner-reported test snapshot was 7b006c253e37e9304ae6d104bff17a9606b01d3c.
 
@@ -16,6 +16,7 @@
 | Integration status | Stage 6.12 merged into dev by PR #1; Stage 6.13 implementation is on its feature branch and is not yet merged |
 | Active implementation Stage | Stage 6.13 — Civitai model transfer and archive sidecar preservation |
 | Base branch / starting SHA | `dev` / `6d8e0acc77c204a88e9dcd043354e1b71395bca0` |
+| Latest verified task-branch HEAD before this state update | `7738a1ac4a69da7fbf946cd1844de61e20e51ff0` |
 
 **Important:** main is production-only. All feature/fix/docs branches merge into dev. Only dev may merge into main. Stage 6.12 was integrated from its feature branch through PR #1. The feature branch is retained; no branch deletion was requested.
 
@@ -70,7 +71,7 @@ A prior successful build does not verify a later, different source snapshot. Kee
 ## Next work
 
 1. For the next implementation task, create a new feature branch from the then-current dev HEAD; do not reuse the completed Stage 6.12 branch for unrelated work.
-2. Stage 6.13 implementation and consolidated documentation are on `feature/stage-6.13-safetensors-transfer`; owner build and S6.13-T01..T02 are pending.
+2. Stage 6.13 implementation and consolidated documentation are on `feature/stage-6.13-safetensors-transfer`; latest code adds independent sidecar/model copy, Metadata fallback, interactive mapping and path validation. Owner build and S6.13-T01..T02 are pending.
 3. Resolve the schema/gallery contract for Full-absent items.
 4. Integrate successful imports with the Images index.
 
