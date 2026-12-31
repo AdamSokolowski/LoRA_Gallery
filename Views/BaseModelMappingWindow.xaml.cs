@@ -24,11 +24,11 @@ public partial class BaseModelMappingWindow : Window
         {
             new("ComfyUI root (no subfolder)", string.Empty)
         };
-        options.AddRange(mappings.Values
-            .Where(value => !string.IsNullOrWhiteSpace(value))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(value => value, StringComparer.OrdinalIgnoreCase)
-            .Select(value => new FolderOption(value, value)));
+        options.AddRange(mappings
+            .OrderBy(entry => entry.Key, StringComparer.OrdinalIgnoreCase)
+            .Select(entry => new FolderOption(
+                $"{entry.Key} → {(string.IsNullOrWhiteSpace(entry.Value) ? "ComfyUI root" : entry.Value)}",
+                entry.Value)));
 
         ExistingFolderCombo.ItemsSource = options;
         ExistingFolderCombo.SelectedIndex = 0;
