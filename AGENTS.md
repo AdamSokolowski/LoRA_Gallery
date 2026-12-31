@@ -74,7 +74,7 @@ Never infer successful build/test from generated code, a ZIP, or a commit. Recor
 - Any C# file using Path, File, or Directory must include using System.IO;, unless a global using or fully qualified name already applies.
 - Normalize filesystem paths and prevent destination traversal outside Gallery_Path.
 - Local and Civitai are separate source contracts.
-- Civitai Archive source files are immutable. Local Move may remove a source only after the destination set is committed.
+- Civitai Archive imports use Move semantics: source assets are removed only after their corresponding destination is committed and verified. Local Move remains a separate source workflow.
 - Civitai Archive import is copy-only throughout development and acceptance testing: copy image assets, model files, and sidecars; never delete, rename, rewrite, or move source files. Any future Civitai move mode requires a separate approved requirement and decision.
 - Never overwrite silently. Apply explicit conflict decisions and preserve recoverable backups on failure.
 - Metadata JSON is authoritative; SQLite is the index unless an approved decision changes this.
