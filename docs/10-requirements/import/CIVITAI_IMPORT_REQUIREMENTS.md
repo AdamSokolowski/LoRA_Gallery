@@ -58,9 +58,9 @@ Process each LoRA folder once per archive import, regardless of image ImportItem
 Resolve Base Model in this order:
 1. Use a non-empty top-level baseModel string from a valid sidecar.
 2. If the sidecar is missing, invalid JSON, or has no usable baseModel, scan the LoRA's imported image Metadata companions in deterministic ordinal path order and use the first valid model.baseModel string.
-3. If no usable value is found, report a warning and do not copy the model. An existing sidecar is still preserved independently.
+3. If no usable value is found, report a warning and do not move the model. An existing sidecar is still moved independently.
 
-A missing sidecar is reported as a warning when image metadata supplies the model Base Model and the model can be copied. An invalid or incomplete existing sidecar is also reported as a warning when image metadata supplies a fallback; the sidecar itself is still copied.
+A missing sidecar is reported as a warning when image metadata supplies the model Base Model and the model can be moved. An invalid or incomplete existing sidecar is also reported as a warning when image metadata supplies a fallback; the sidecar itself is still moved.
 
 ### REQ-CIV-013 — Unknown Base Model mapping UI
 When a usable Base Model value has no LoraSubfolders entry, show a dialog offering:
@@ -69,7 +69,7 @@ When a usable Base Model value has no LoraSubfolders entry, show a dialog offeri
 - a new relative subfolder name/path,
 - skipping the model import.
 
-Persist the chosen folder in LoraSubfolders under the discovered Base Model key. Skip means the model is not copied; an existing sidecar remains preserved. Do not silently guess a folder.
+Persist the chosen folder in LoraSubfolders under the discovered Base Model key. Skip means the model is not moved; an existing sidecar is still moved independently. Do not silently guess a folder.
 
 ### REQ-CIV-014 — Safe paths and destination conflicts
 Reject absolute, rooted, or traversal-containing new folder values, including '.' and '..' path segments. Resolve the final model destination and verify it remains within ComfyUiLoraPath. Never silently overwrite a different destination file. Identical destination content is idempotent; different content is a model-level failure. Sidecar and model conflicts are independent and must not cause the other asset to be discarded.
