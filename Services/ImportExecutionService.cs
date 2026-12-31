@@ -323,7 +323,16 @@ public sealed class ImportExecutionService
         // Sidecar preservation is independent from model availability and parsing.
         if (File.Exists(sourceSidecar))
         {
-            CopyFileWithoutOverwrite(sourceSidecar, destinationSidecar);
+            try
+            {
+                CopyFileWithoutOverwrite(sourceSidecar, destinationSidecar);
+            }
+            catch (Exception ex)
+            {
+                // A sidecar destination conflict must not block an independent model copy.
+                warnings++;
+                messages.Add($"LoRA {modelName}: sidecar nie został skopiowany: {ex.Message}");
+            }
         }
         else
         {
@@ -463,7 +472,7 @@ public sealed class ImportExecutionService
             return;
 
         if (Path.IsPathRooted(mappedFolder) ||
-            mappedFolder.Split(new[] { '/', '\\\\' }, StringSplitOptions.RemoveEmptyEntries)
+            mappedFolder.Split(new[] { '/', '\\' }, StringSplitOptions.RemoveEmptyEntries)
                 .Any(part => part is "." or ".."))
             throw new ArgumentException("Nazwa podkatalogu musi być względna i nie może zawierać segmentów '.' ani '..'.");
     }
