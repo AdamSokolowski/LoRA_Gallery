@@ -137,7 +137,8 @@ public partial class ImportWindow : Window
             }
 
             StatusText.Text = "Import in progress…";
-            ImportExecutionResult result = await Task.Run(() => _execution.ExecuteJobDetailed(plan.Job.Id));
+            ImportExecutionResult result = await Task.Run(() =>
+                _execution.ExecuteJobDetailed(plan.Job.Id, ResolveUnknownBaseModel));
             StatusText.Text = result.Summary;
 
             var report = new StringBuilder()
@@ -173,6 +174,12 @@ public partial class ImportWindow : Window
             StartImportButton.IsEnabled = true;
             BrowseButton.IsEnabled = true;
         }
+    }
+
+    private string? ResolveUnknownBaseModel(string baseModel)
+    {
+        var dialog = new BaseModelMappingWindow(baseModel, App.CurrentSettings.LoraSubfolders, this);
+        return dialog.ShowDialog() == true ? dialog.SelectedFolder : null;
     }
 
     private void CloseButton_Click(object sender, RoutedEventArgs e) => Close();
