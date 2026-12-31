@@ -19,8 +19,9 @@ The scenario files are kept in the same Stage directory as the implementation wo
 | S6.11-T02 | Preferred and legacy JSON companion discovery | Drafted | Stage 6.11 fix1 test/build not confirmed |
 | S6.12-T01 | Civitai destination name image_001.jpeg.json | Approved | Passed — owner-reported 2026-12-30 |
 | S6.12-T02 | Manual Rename/Add Index preserve Civitai suffix | Approved | Passed — owner-reported 2026-12-30 |
-| S6.13-T01 | Two image ImportItems, mixed Full presence, and one model/sidecar transfer per LoRA folder | Approved | Pending owner build/test |
-| S6.13-T02 | Independent model/sidecar handling, image-metadata fallback, interactive mapping, path safety, idempotency, and independent conflicts | Approved | Pending owner build/test |
+| S6.13-T01 | Two image ImportItems, mixed Full presence, and one model/sidecar move per LoRA folder | Approved | Previous copy-only version passed; move behavior requires rerun |
+| S6.13-T02 | Independent model/sidecar moves, image-metadata fallback, interactive mapping, path safety, idempotency, and independent conflicts | Approved | Previous copy-only version passed; move behavior requires rerun |
+| S6.13-T03 | Commit-before-delete guarantees, source retention on conflicts, and retry after an already-committed destination | Approved | Pending owner build/test |
 
 Open test scenario files:
 `docs/60-stages/stage-6-import-engine/tests/`
