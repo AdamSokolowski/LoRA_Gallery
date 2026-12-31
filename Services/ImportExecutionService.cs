@@ -40,6 +40,7 @@ public sealed class ImportExecutionService
 
         int succeeded = 0, failed = 0, skipped = 0;
         var errors = new List<string>();
+        var executionWarnings = new List<string>();
 
         job.Status = "Running";
         job.Summary = "Import w toku.";
@@ -55,7 +56,7 @@ public sealed class ImportExecutionService
 
             try
             {
-                ExecuteItem(job, item);
+                ExecuteItem(job, item, executionWarnings);
                 item.Status = "Completed";
                 item.IssueType = null;
                 item.IssueDetails = null;
@@ -75,12 +76,15 @@ public sealed class ImportExecutionService
             }
         }
 
+        skipped += executionWarnings.Count;
+        errors.AddRange(executionWarnings);
+
         // A LoRA model is an archive-level asset. Process each LoRA folder once,
         // independently of the number of image ImportItems in that folder.
         if (string.Equals(job.SourceType, "Civitai", StringComparison.OrdinalIgnoreCase))
         {
             (int modelFailures, int modelWarnings, List<string> modelMessages) =
-                CopyCivitaiModels(items, resolveUnknownBaseModel);
+                MoveCivitaiModels(items, resolveUnknownBaseModel);
             failed += modelFailures;
             skipped += modelWarnings;
             errors.AddRange(modelMessages);
@@ -106,7 +110,7 @@ public sealed class ImportExecutionService
         };
     }
 
-    private static void ExecuteItem(ImportJobRecord job, ImportItemRecord item)
+    private static void ExecuteItem(ImportJobRecord job, ImportItemRecord item, List<string> warnings)
     {
         string source = Path.GetFullPath(RequirePath(item.SourcePath, nameof(item.SourcePath)));
         if (!File.Exists(source))
@@ -214,9 +218,15 @@ public sealed class ImportExecutionService
             File.Move(stagedThumbnail, thumbnail);
             committed.Add(thumbnail);
 
-            // Move mode is Local-only. Civitai Archive source files are never modified.
             if (moveSource)
+            {
                 File.Delete(source);
+            }
+            else if (!local)
+            {
+                // Civitai image destinations are fully committed before their source set is removed.
+                DeleteCivitaiSourceAssets(source, item, warnings);
+            }
 
             succeeded = true;
         }
@@ -262,7 +272,7 @@ public sealed class ImportExecutionService
         }
     }
 
-    private (int FailedCount, int WarningCount, List<string> Messages) CopyCivitaiModels(
+    private (int FailedCount, int WarningCount, List<string> Messages) MoveCivitaiModels(
         IReadOnlyList<ImportItemRecord> items,
         Func<string, string?>? resolveUnknownBaseModel)
     {
@@ -287,7 +297,7 @@ public sealed class ImportExecutionService
             try
             {
                 (int folderWarnings, List<string> folderMessages) =
-                    CopyCivitaiModelAssets(folder.SourceRoot, folder.DestinationRoot, items, resolveUnknownBaseModel);
+                    MoveCivitaiModelAssets(folder.SourceRoot, folder.DestinationRoot, items, resolveUnknownBaseModel);
                 warnings += folderWarnings;
                 messages.AddRange(folderMessages);
             }
@@ -301,7 +311,7 @@ public sealed class ImportExecutionService
         return (failed, warnings, messages);
     }
 
-    private (int WarningCount, List<string> Messages) CopyCivitaiModelAssets(
+    private (int WarningCount, List<string> Messages) MoveCivitaiModelAssets(
         string loraRoot,
         string archiveDestinationRoot,
         IReadOnlyList<ImportItemRecord> items,
@@ -320,18 +330,31 @@ public sealed class ImportExecutionService
         string sourceSidecar = Path.Combine(loraDirectory.FullName, sidecarFileName);
         string destinationSidecar = Path.Combine(archiveDestinationRoot, sidecarFileName);
 
-        // Sidecar preservation is independent from model availability and parsing.
+        // Read Base Model before moving the sidecar out of the source archive.
+        string? baseModel = null;
         if (File.Exists(sourceSidecar))
         {
             try
             {
-                CopyFileWithoutOverwrite(sourceSidecar, destinationSidecar);
+                baseModel = ReadBaseModelFromSidecar(sourceSidecar);
+                if (baseModel is null)
+                    throw new InvalidDataException("Sidecar nie zawiera niepustej właściwości 'baseModel'.");
+            }
+            catch (Exception ex) when (ex is JsonException or InvalidDataException or IOException)
+            {
+                warnings++;
+                messages.Add($"LoRA {modelName}: sidecar nie dostarczył poprawnego baseModel ({ex.Message}); użyto metadanych obrazu.");
+            }
+
+            try
+            {
+                MoveFileWithoutOverwrite(sourceSidecar, destinationSidecar);
             }
             catch (Exception ex)
             {
-                // A sidecar destination conflict must not block an independent model copy.
+                // A sidecar conflict must not block an independent model transfer.
                 warnings++;
-                messages.Add($"LoRA {modelName}: sidecar nie został skopiowany: {ex.Message}");
+                messages.Add($"LoRA {modelName}: sidecar nie został przeniesiony: {ex.Message}");
             }
         }
         else
@@ -347,29 +370,13 @@ public sealed class ImportExecutionService
             return (warnings, messages);
         }
 
-        string? baseModel = null;
-        if (File.Exists(sourceSidecar))
-        {
-            try
-            {
-                baseModel = ReadBaseModelFromSidecar(sourceSidecar);
-                if (baseModel is null)
-                    throw new InvalidDataException("Sidecar nie zawiera niepustej właściwości 'baseModel'.");
-            }
-            catch (Exception ex) when (ex is JsonException or InvalidDataException or IOException)
-            {
-                warnings++;
-                messages.Add($"LoRA {modelName}: sidecar nie dostarczył poprawnego baseModel ({ex.Message}); użyto metadanych obrazu.");
-            }
-        }
-
         if (string.IsNullOrWhiteSpace(baseModel))
         {
             baseModel = FindBaseModelInImageMetadata(loraRoot, items);
             if (string.IsNullOrWhiteSpace(baseModel))
             {
                 warnings++;
-                messages.Add($"LoRA {modelName}: nie znaleziono model.baseModel w metadanych obrazów; model nie został skopiowany.");
+                messages.Add($"LoRA {modelName}: nie znaleziono model.baseModel w metadanych obrazów; model nie został przeniesiony.");
                 return (warnings, messages);
             }
         }
@@ -404,7 +411,7 @@ public sealed class ImportExecutionService
             : Path.GetFullPath(Path.Combine(comfyRoot, mappedFolder));
         EnsureInsideRoot(comfyRoot, modelDestinationDirectory);
         string destinationModel = Path.Combine(modelDestinationDirectory, modelFileName);
-        CopyFileWithoutOverwrite(sourceModel, destinationModel);
+        MoveFileWithoutOverwrite(sourceModel, destinationModel);
 
         return (warnings, messages);
     }
@@ -440,6 +447,8 @@ public sealed class ImportExecutionService
             .OrderBy(item => item.SourcePath, StringComparer.OrdinalIgnoreCase))
         {
             string? metadataPath = FindCivitaiMetadataCompanion(item.SourcePath);
+            if (metadataPath is null || !File.Exists(metadataPath))
+                metadataPath = File.Exists(item.PlannedMetadataPath) ? item.PlannedMetadataPath : null;
             if (metadataPath is null)
                 continue;
 
@@ -475,6 +484,51 @@ public sealed class ImportExecutionService
             mappedFolder.Split(new[] { '/', '\\' }, StringSplitOptions.RemoveEmptyEntries)
                 .Any(part => part is "." or ".."))
             throw new ArgumentException("Nazwa podkatalogu musi być względna i nie może zawierać segmentów '.' ani '..'.");
+    }
+
+    private static void DeleteCivitaiSourceAssets(
+        string thumbnailSource,
+        ImportItemRecord item,
+        List<string> warnings)
+    {
+        string? metadataSource = FindCivitaiMetadataCompanion(thumbnailSource);
+        string? fullSource = FindCivitaiFullCompanion(thumbnailSource);
+        var sourceDestinationPairs = new List<(string? Source, string? Destination)>
+        {
+            (thumbnailSource, item.PlannedThumbnailPath),
+            (metadataSource, item.PlannedMetadataPath),
+            (fullSource, item.PlannedFullPath)
+        };
+
+        foreach ((string? source, string? destination) in sourceDestinationPairs)
+        {
+            if (string.IsNullOrWhiteSpace(source) || !File.Exists(source))
+                continue;
+
+            if (!string.IsNullOrWhiteSpace(destination) &&
+                string.Equals(Path.GetFullPath(source), Path.GetFullPath(destination), StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            try
+            {
+                File.Delete(source);
+            }
+            catch (Exception ex)
+            {
+                // Destination is already committed. Keep the source and report a recoverable partial move.
+                warnings.Add($"Plik źródłowy Civitai nie został usunięty po zapisie celu '{destination}': {source}. {ex.Message}");
+            }
+        }
+    }
+
+    private static void MoveFileWithoutOverwrite(string source, string destination)
+    {
+        if (string.Equals(Path.GetFullPath(source), Path.GetFullPath(destination), StringComparison.OrdinalIgnoreCase))
+            return;
+
+        CopyFileWithoutOverwrite(source, destination);
+        // If deletion fails, both copies remain and the next run can safely retry.
+        File.Delete(source);
     }
 
     private static void CopyFileWithoutOverwrite(string source, string destination)
