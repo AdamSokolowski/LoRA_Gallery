@@ -36,7 +36,7 @@ Branch selection procedure: [Branch Policy](BRANCH_POLICY.md).
 | Stage 6.12 / S6.12-T01 | Passed | Owner reported the test passed according to its expected behavior on task branch snapshot 7b006c253e37e9304ae6d104bff17a9606b01d3c on 2026-12-30 |
 | Stage 6.12 / S6.12-T02 | Passed | Owner reported the test passed according to its expected behavior on task branch snapshot 7b006c253e37e9304ae6d104bff17a9606b01d3c on 2026-12-30 |
 | Stage 6.12 integrated snapshot on dev | Integrated; no post-merge owner build reported | Code was merged by PR #1. S6.12-T01 and S6.12-T02 passed on the feature-branch code snapshot; detailed database/hash evidence was not supplied |
-| Stage 6.13 implementation | Implemented on feature branch; build/test pending | Executor implementation commit `a8747400ade88d3d90c1b971fd4065d7f66ebe3c` copies the `.safetensors` model to the mapped ComfyUI folder and the complete `.safetensors.json` sidecar to the matching Gallery archive folder. Static source review completed; owner build and tests pending. |
+| Stage 6.13 implementation | Updated implementation on feature branch; build/test pending | Executor now copies model and sidecar independently, falls back to image Metadata model.baseModel, and prompts for unknown LoraSubfolders mappings. Sidecar conflicts do not block model copy. UI mapping dialog and documentation updated. Static review only; owner build and tests pending. |
 
 A prior successful build does not verify a later, different source snapshot. Keep owner-reported results tied to the branch/commit that was tested.
 
@@ -51,8 +51,8 @@ A prior successful build does not verify a later, different source snapshot. Kee
 - Civitai execution copies Thumbnail and JSON, copies Full if found, and does not modify the source archive.
 - Stage 6.12 planner preserves the complete image filename in the Civitai metadata destination (for example, image_001.jpeg.json).
 - Stage 6.12 conflict Manual Rename and Add Index preserve the image extension in the Civitai metadata filename; Local naming remains unchanged.
-- Stage 6.13 executor copies each `.safetensors` model once to the mapped ComfyUI directory and copies its `.safetensors.json` sidecar to the corresponding Gallery archive LoRA folder; the sidecar is not copied to ComfyUI. The consolidated S6.13-T01 uses two image fixtures in one LoRA folder: the first has Full and the second intentionally does not. It verifies two image ImportItems but only one model/sidecar transfer. S6.13-T02 contains the independent negative, idempotency, and destination-conflict cases. Test documentation lists complete paths and relevant file contents, with only non-derivable settings as separate values.
-- Stage 6.13 model transfer treats identical destination content as already copied and reports differing destination content without overwriting.
+- Stage 6.13 copies each Civitai .safetensors model and existing .safetensors.json sidecar independently. Sidecar is stored only in Gallery; model is stored only in ComfyUI. If sidecar baseModel is missing/unusable, image Metadata model.baseModel is used in deterministic path order. Unknown Base Model opens a mapping dialog; selected mappings are saved in settings.json. New mappings reject rooted and traversal paths. Civitai archive remains copy-only; no source files are deleted or moved.
+- Stage 6.13 S6.13-T01 verifies two images in one LoRA folder, mixed Full presence, and one model/sidecar transfer. S6.13-T02 covers independent missing assets, metadata fallback, invalid/incomplete sidecar preservation, interactive mapping, path safety, idempotency, and independent destination conflicts.
 - Images.FullRelativePath is NOT NULL in schema v1, although approved Civitai behavior allows missing Full.
 - MainWindow remains placeholder content rather than a gallery.
 
@@ -61,7 +61,7 @@ A prior successful build does not verify a later, different source snapshot. Kee
 | ID | Issue | Evidence / next action |
 |---|---|---|
 | OPEN-IMP-001 | Civitai metadata destination name previously dropped the image extension | Resolved and integrated into dev by PR #1 at 35f7f9b8690f8ff09a6bf9deebbedd1d5d54279a. Owner-reported tests S6.12-T01 and S6.12-T02 passed on the feature-branch code snapshot. |
-| OPEN-IMP-002 | Stage 6.13 model/sidecar transfer requires owner verification and integration | Implemented on `feature/stage-6.13-safetensors-transfer`; build and S6.13-T01..T02 pending. Model goes to ComfyUI; sidecar stays in Gallery archive. |
+| OPEN-IMP-002 | Stage 6.13 model/sidecar transfer requires owner verification and integration | Updated on `feature/stage-6.13-safetensors-transfer`; build and S6.13-T01..T02 pending. Model and sidecar are independent; image metadata fallback and interactive unknown mapping are implemented. Civitai source remains copy-only. |
 | OPEN-IMP-003 | Full-to-Thumbnail gallery fallback is absent | MainWindow is a placeholder. Implement in the gallery stage. |
 | OPEN-IMP-004 | Completed imports are not registered in Images | Current executor updates ImportJobs/ImportItems only. Define DB registration/reconciliation. |
 | OPEN-IMP-005 | Schema representation of missing Full is unresolved | FullRelativePath is NOT NULL. Decide whether to store the Thumbnail fallback there, alter schema, or add explicit availability. |
