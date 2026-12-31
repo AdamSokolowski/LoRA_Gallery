@@ -32,7 +32,7 @@ Expected destinations:
 - Missing model: warn; move an existing sidecar to Gallery.
 - Missing sidecar: warn; use image Metadata fallback if available and move the model.
 - Invalid sidecar JSON: warn; move the sidecar bytes and use image Metadata fallback.
-- Valid sidecar without baseModel: warn; preserve sidecar and use image Metadata fallback.
+- Valid sidecar without baseModel: warn; move sidecar and use image Metadata fallback.
 - Unknown Base Model: ask the user to choose a mapping or skip model import.
 - Sidecar and model destination conflicts are checked independently. Identical content is accepted and the matching source is removed; different content is never overwritten and its source is retained.
 - Process each LoRA once regardless of image ImportItem count.
