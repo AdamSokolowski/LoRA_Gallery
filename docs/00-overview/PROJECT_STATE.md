@@ -16,7 +16,7 @@
 | Integration status | Stage 6.12 merged into dev by PR #1; Stage 6.13 move implementation is on its feature branch and is not yet merged |
 | Active implementation Stage | Stage 6.13 — Civitai archive asset move and independent sidecar handling |
 | Base branch / starting SHA | `dev` / `6d8e0acc77c204a88e9dcd043354e1b71395bca0` |
-| Latest verified task-branch HEAD before this state update | `88ba27b35bec1f1b6c5ec8923d1b7e1450aeddcd` |
+| Latest verified task-branch HEAD before this state update | `126a26c303832610e69eb7a824dc48217e18e34d` |
 
 **Important:** main is production-only. All feature/fix/docs branches merge into dev. Only dev may merge into main. Stage 6.12 was integrated from its feature branch through PR #1. The feature branch is retained; no branch deletion was requested.
 
