@@ -1,0 +1,31 @@
+<Window x:Class="LoRA_Gallery.Views.BaseModelMappingWindow"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="Map Civitai Base Model" Width="560" Height="390" MinWidth="500" MinHeight="340"
+ WindowStartupLocation="CenterOwner" ResizeMode="CanResize" Background="#17191E" Foreground="#EEF0F4">
+ <Grid Margin="22">
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <StackPanel>
+   <TextBlock Text="Unknown Base Model" FontSize="22" FontWeight="SemiBold"/>
+   <TextBlock x:Name="BaseModelText" Margin="0,8,0,18" Foreground="#AAB0BC" TextWrapping="Wrap"/>
+  </StackPanel>
+  <StackPanel Grid.Row="1">
+   <TextBlock Text="Choose an existing ComfyUI subfolder or the root folder" FontWeight="SemiBold"/>
+   <ComboBox x:Name="ExistingFolderCombo" Height="34" Margin="0,7,0,0" DisplayMemberPath="Label" SelectedValuePath="Value"/>
+  </StackPanel>
+  <StackPanel Grid.Row="2" Margin="0,18,0,0">
+   <TextBlock Text="Or add a new subfolder" FontWeight="SemiBold"/>
+   <TextBox x:Name="NewFolderText" Height="34" Margin="0,7,0,0" Padding="8,5" Background="#20232A" Foreground="#EEF0F4" BorderBrush="#454B58"/>
+   <TextBlock Text="Enter a folder name or relative subfolder path. Absolute paths and '..' segments are not allowed." FontSize="11" Foreground="#9298A5" TextWrapping="Wrap" Margin="0,5,0,0"/>
+  </StackPanel>
+  <TextBlock x:Name="StatusText" Grid.Row="3" Foreground="#E6B566" VerticalAlignment="Bottom" TextWrapping="Wrap" Margin="0,10,0,0"/>
+  <DockPanel Grid.Row="4" Margin="0,18,0,0">
+   <Button Content="Skip model import" DockPanel.Dock="Left" Click="Skip_Click" Padding="12,8"/>
+   <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+    <Button Content="Cancel" Click="Cancel_Click" Padding="16,8" Margin="8,0,0,0"/>
+    <Button Content="Use selected folder" Click="UseSelected_Click" Padding="16,8" Margin="8,0,0,0"/>
+    <Button Content="Add and use new folder" Click="UseNew_Click" Padding="16,8" Margin="8,0,0,0"/>
+   </StackPanel>
+  </DockPanel>
+ </Grid>
+</Window>
