@@ -16,7 +16,7 @@
 | Integration status | Stage 6.12 merged into dev by PR #1; Stage 6.13 implementation is on its feature branch and is not yet merged |
 | Active implementation Stage | Stage 6.13 — Civitai model transfer and archive sidecar preservation |
 | Base branch / starting SHA | `dev` / `6d8e0acc77c204a88e9dcd043354e1b71395bca0` |
-| Latest verified task-branch HEAD before this state update | `7738a1ac4a69da7fbf946cd1844de61e20e51ff0` |
+| Latest verified task-branch HEAD before this state update | `12cad08a22066439245d10a618668fd431b5d140` |
 
 **Important:** main is production-only. All feature/fix/docs branches merge into dev. Only dev may merge into main. Stage 6.12 was integrated from its feature branch through PR #1. The feature branch is retained; no branch deletion was requested.
 
@@ -52,7 +52,7 @@ A prior successful build does not verify a later, different source snapshot. Kee
 - Civitai execution copies Thumbnail and JSON, copies Full if found, and does not modify the source archive.
 - Stage 6.12 planner preserves the complete image filename in the Civitai metadata destination (for example, image_001.jpeg.json).
 - Stage 6.12 conflict Manual Rename and Add Index preserve the image extension in the Civitai metadata filename; Local naming remains unchanged.
-- Stage 6.13 copies each Civitai .safetensors model and existing .safetensors.json sidecar independently. Sidecar is stored only in Gallery; model is stored only in ComfyUI. If sidecar baseModel is missing/unusable, image Metadata model.baseModel is used in deterministic path order. Unknown Base Model opens a mapping dialog; selected mappings are saved in settings.json. New mappings reject rooted and traversal paths. Civitai archive remains copy-only; no source files are deleted or moved.
+- Stage 6.13 copies each Civitai .safetensors model and existing .safetensors.json sidecar independently. Sidecar is stored only in Gallery; model is stored only in ComfyUI. If sidecar baseModel is missing/unusable, image Metadata model.baseModel is used in deterministic path order. Unknown Base Model opens a mapping dialog listing configured Base Model-to-folder mappings, ComfyUI root, new-folder entry, and skip. Selected mappings are saved in settings.json. New mappings reject rooted and traversal paths. Civitai archive remains copy-only; no source files are deleted or moved.
 - Stage 6.13 S6.13-T01 verifies two images in one LoRA folder, mixed Full presence, and one model/sidecar transfer. S6.13-T02 covers independent missing assets, metadata fallback, invalid/incomplete sidecar preservation, interactive mapping, path safety, idempotency, and independent destination conflicts.
 - Images.FullRelativePath is NOT NULL in schema v1, although approved Civitai behavior allows missing Full.
 - MainWindow remains placeholder content rather than a gallery.
