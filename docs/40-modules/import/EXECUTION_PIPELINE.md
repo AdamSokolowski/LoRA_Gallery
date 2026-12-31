@@ -2,47 +2,43 @@
 
 ## Current algorithm
 
-1. Load job and items from ImportRepository.
-2. Mark job Running.
-3. Skip any item whose status is not Planned.
-4. Normalize source and destination paths and verify the source exists.
-5. Create a unique staging directory with separate Full, Metadata, and Thumbnails subdirectories.
-6. Prepare Local or Civitai output files.
-7. Create destination directories.
-8. For Replace, move existing destination files to a backup directory; otherwise reject collisions.
-9. Move staged outputs into final destination paths.
-10. For Local Move only, delete the original source after successful destination commit.
-11. On exception, delete committed outputs and restore backup entries in reverse order.
-12. Update item status and finish the job with counts and a summary.
+1. Load job and items from ImportRepository and mark the job Running.
+2. Process each Planned image ImportItem using its Local or Civitai preparation path.
+3. Stage image outputs and apply the item's conflict resolution.
+4. Commit image outputs; restore backups on failure.
+5. For Civitai, group image items by source LoRA folder and process each archive-level model/sidecar asset once.
+6. Finish the job with image counts plus archive-level model/sidecar failures and warnings.
 
 ## Local preparation
 
-- Move behavior still stages by copying the source; source deletion occurs after destination commit.
-- Link behavior creates a Windows shortcut to the original.
+- Local Move stages by copying the source and deletes it only after successful destination commit.
+- Local Link creates a Windows shortcut.
 - Metadata is initialized to {}.
 - Thumbnail is generated as JPEG at up to 300 x 300 pixels, retaining aspect ratio.
 
-## Civitai preparation
+## Civitai image preparation
 
 - The source path is the primary Thumbnail.
-- Metadata is found in the sibling Images/Metadata folder. Preferred source companion search checks <image filename>.json first, then legacy replaced-extension names and flat variants.
+- Metadata is found in the sibling Images/Metadata folder; preferred source companion is <image filename>.json.
 - Full is searched in Images/Full and is optional.
-- All source assets are copied; source is untouched.
+- All Civitai image assets are copied; source is untouched.
 
-## Important implementation gaps
+## Stage 6.13 — Independent archive-level model and sidecar handling
 
-The prepared destination metadata filename is taken from the plan, so the planner's current incorrect name propagates to execution. Conflict resolution can also replace it with a base-name-only JSON path. Safetensors/model sidecar transfer is not part of this executor. Database registration of the imported image is not performed here.
+For each unique source LoRA folder:
+1. If its .safetensors.json sidecar exists, copy it independently to the matching Gallery archive LoRA folder. Do this even if the model is missing or the sidecar JSON cannot be parsed. Never put the sidecar in ComfyUI.
+2. If the .safetensors model is absent, report a warning and finish the model branch without undoing sidecar preservation.
+3. Resolve Base Model from a valid sidecar top-level baseModel string. If unavailable, scan image Metadata companions for the same LoRA in deterministic ordinal path order and use the first valid model.baseModel string.
+4. If no Base Model can be resolved, warn and skip model copy.
+5. If the Base Model mapping is unknown, synchronously ask the UI to show the mapping dialog. The user can choose an existing configured folder, ComfyUI root, a new relative subfolder, or skip. Persist a selected mapping in settings.json.
+6. Validate the selected mapping and ensure the final path is inside ComfyUiLoraPath.
+7. Copy the model independently to the mapped ComfyUI folder.
 
-Review rollback behavior carefully when adding more than one artifact per archive/LoRA. A Civitai model file plus sidecar should be part of a defined recoverable model-level operation.
+For each asset, an identical existing destination is an idempotent no-op. A different existing destination is never overwritten and is reported independently. Civitai source files are copy-only and remain unchanged.
 
-## Stage 6.13 — Archive-level model transfer
+## Important boundaries
 
-After image ImportItems are processed, the executor groups Civitai items by their source LoRA folder and processes each folder once. The matching model is expected beside the LoRA folder, named after that folder with the `.safetensors` suffix; the matching sidecar is inside the LoRA folder and retains the complete `.safetensors.json` filename.
-
-The sidecar is copied to the corresponding Gallery archive LoRA destination. The model alone is copied to `ComfyUiLoraPath` plus the case-insensitive `baseModel` mapping from `AppSettings.LoraSubfolders`. The sidecar is never copied to ComfyUI. Both outputs are staged before commit; identical existing files are idempotent, while different existing content is an explicit model-level failure. See [ADR-IMP-005](../../30-technical-decisions/ADR-IMP-005.md).
-
-## Stage 6.13 — Archive-level model transfer
-
-After image ImportItems are processed, the executor groups Civitai items by their source LoRA folder and processes each folder once. The matching model is expected beside the LoRA folder, named after that folder with the `.safetensors` suffix; the matching sidecar is inside the LoRA folder and retains the complete `.safetensors.json` filename.
-
-The sidecar is copied to the corresponding Gallery archive LoRA destination. The model alone is copied to `ComfyUiLoraPath` plus the case-insensitive `baseModel` mapping from `AppSettings.LoraSubfolders`. The sidecar is never copied to ComfyUI. Both outputs are staged before commit; identical existing files are idempotent, while different existing content is an explicit model-level failure. See [ADR-IMP-005](../../30-technical-decisions/ADR-IMP-005.md).
+- Image ImportItem success/failure remains independent of archive-level model and sidecar outcomes.
+- Missing model, missing sidecar, invalid sidecar JSON, or missing sidecar baseModel do not automatically block the other asset.
+- Local Move behavior is a separate Local-source option and does not change the Civitai copy-only contract.
+- Database registration of imported images is not yet performed by this executor.
