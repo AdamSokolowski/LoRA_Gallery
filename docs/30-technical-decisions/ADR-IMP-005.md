@@ -1,38 +1,41 @@
-# ADR-IMP-005 — Separate Gallery sidecar storage from ComfyUI model storage
+# ADR-IMP-005 — Independent Civitai model and sidecar import
 
 - **Status:** Accepted
-- **Date:** 2026-12-30
-- **Related requirements:** REQ-CIV-007; REQ-CIV-009; REQ-CIV-010; REQ-CIV-011; REQ-CIV-012; REQ-SET-004
+- **Date:** 2026-12-31
+- **Related requirements:** REQ-CIV-007; REQ-CIV-009 through REQ-CIV-015; REQ-SET-004
 
 ## Context
 
-A Civitai LoRA archive stores a model file beside the archive's LoRA folder and stores its metadata sidecar inside that LoRA folder. The sidecar contains the `baseModel` value used to choose the ComfyUI model subfolder. The Gallery archive and ComfyUI serve different purposes and must not receive the same pair of files.
+A Civitai LoRA archive stores a .safetensors model beside its LoRA folder and a .safetensors.json sidecar inside the folder. The sidecar normally supplies baseModel for ComfyUI subfolder selection. Sidecar and model availability or validity are not guaranteed to match.
 
 ## Decision
 
-For a LoRA named `Ch_Anima_V1`:
+For a LoRA named Ch_Anima_V1:
+- Copy the model from <ArchiveRoot>/Ch_Anima_V1.safetensors to <ComfyUiLoraPath>/<mapped folder>/Ch_Anima_V1.safetensors when the model and mapping are available.
+- Copy an existing sidecar from <ArchiveRoot>/Ch_Anima_V1/Ch_Anima_V1.safetensors.json to <GalleryPath>/Civitai Archive/Ch_Anima_V1/Ch_Anima_V1.safetensors.json regardless of model availability or sidecar JSON validity.
+- Never copy the sidecar to ComfyUI.
+- During development and testing, copy all Civitai source assets; never move, delete, rename, or rewrite source files. A future move workflow is out of scope and needs a separate approved decision.
 
-- Source model: `<ArchiveRoot>/Ch_Anima_V1.safetensors`.
-- Source sidecar: `<ArchiveRoot>/Ch_Anima_V1/Ch_Anima_V1.safetensors.json`.
-- Gallery sidecar destination: `<GalleryPath>/Civitai Archive/Ch_Anima_V1/Ch_Anima_V1.safetensors.json`.
-- ComfyUI model destination: `<ComfyUiLoraPath>/<mapped baseModel folder>/Ch_Anima_V1.safetensors`.
+## Base Model resolution
 
-The sidecar keeps its complete original name and is copied only into the Gallery archive folder. It is not copied into ComfyUI. The model is copied only into ComfyUI. Both source files remain untouched.
+1. Read a non-empty top-level baseModel string from a valid sidecar.
+2. If unavailable, scan image Metadata JSON companions belonging to the same LoRA in deterministic ordinal path order and use the first non-empty model.baseModel string.
+3. If no usable value exists, warn and skip only the model copy. Preserve any existing sidecar.
+4. If the Base Model key is not configured, prompt the user to select an existing mapped folder, the ComfyUI root, a new relative folder, or skip model import. Persist a selected mapping in settings.json.
 
-## Processing and conflict policy
+## Conflict and safety policy
 
-- Process one model pair per LoRA archive folder, not once per image ImportItem.
-- Resolve `baseModel` case-insensitively through `AppSettings.LoraSubfolders`. An unknown or missing mapping is an explicit error; never guess.
-- Missing model, missing sidecar, invalid JSON, or missing `baseModel` is an explicit model-level failure.
-- If an existing destination file has identical SHA-256 content, treat it as already copied. This makes retries idempotent.
-- If an existing destination has different content, fail without overwriting it.
-- Stage all missing outputs before committing either. If a commit fails, remove any newly committed partner output on a best-effort basis.
-- Civitai source files are never moved, renamed, deleted, or rewritten.
+- Model and sidecar are independent assets with independent outcomes.
+- If a destination exists with identical SHA-256 content, treat that asset as already copied.
+- If a destination exists with different content, do not overwrite it; report the conflict for that asset. Do not discard the other independent asset.
+- Validate new relative folder values and ensure the resolved model destination remains within ComfyUiLoraPath.
+- Reject absolute paths and any '.' or '..' path segment.
+- Process one model/sidecar set per LoRA folder, not once per image ImportItem.
 
 ## Consequences
 
-The import executor needs the application settings to resolve the ComfyUI root and Base Model mapping. Image-set status remains independent from model-level transfer status; model failures are included in the overall job failure summary. The model pair is not represented as duplicate image ImportItems.
+Image ImportItem status remains independent of archive-level model/sidecar outcomes. Missing or invalid sidecar metadata may produce a warning while image Metadata supplies the model Base Model. Missing model does not block sidecar preservation. Unknown mapping requires an explicit user choice. Civitai source remains unchanged.
 
 ## Validation
 
-See S6.13-T01, S6.13-T02, and S6.13-T03.
+See S6.13-T01 and S6.13-T02.
