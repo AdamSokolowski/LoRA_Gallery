@@ -1,49 +1,50 @@
-# Stage 6.13 — Civitai safetensors transfer and sidecar preservation
+# Stage 6.13 — Civitai model transfer and independent sidecar preservation
 
-- **Stage ID:** `Stage_6.13`
-- **Branch:** `feature/stage-6.13-safetensors-transfer`
-- **Base:** `dev` at `6d8e0acc77c204a88e9dcd043354e1b71395bca0`
-- **Status:** Implemented; owner build and acceptance tests pending.
-- **Scope:** Copy each archive LoRA `.safetensors` model once to `ComfyUiLoraPath/<mapped Base Model folder>/`. Copy its `.safetensors.json` sidecar to the corresponding Gallery archive LoRA folder, preserving the complete filename. The sidecar is **not** copied to ComfyUI. Source archive files remain untouched.
+- **Stage ID:** Stage_6.13
+- **Branch:** feature/stage-6.13-safetensors-transfer
+- **Base:** dev at 6d8e0acc77c204a88e9dcd043354e1b71395bca0
+- **Status:** Updated implementation in progress; owner build and acceptance tests pending.
+- **Scope:** Copy the .safetensors model to the mapped ComfyUI folder when available. Independently copy an existing .safetensors.json sidecar to the matching Gallery archive folder. Never copy sidecar into ComfyUI. Civitai source assets remain unchanged throughout development and testing.
 
 ## Approved path contract
 
 Given:
-
-- Model source: `X:\CivitAI_Archive_Source_Folder\Ch_Anima_V1.safetensors`
-- Sidecar source: `X:\CivitAI_Archive_Source_Folder\Ch_Anima_V1\Ch_Anima_V1.safetensors.json`
-- Sidecar property: `"baseModel": "Anima"`
-- Gallery root: `Y:\Gallery_DB_Target_Folder`
-- ComfyUI LoRA root (`ComfyUiLoraPath`): `Y:\ComfyUI\models\loras\imported`
-- Mapping: `Anima -> anima`
+- Model source: X:\CivitAI_Archive_Source_Folder\Ch_Anima_V1.safetensors
+- Sidecar source: X:\CivitAI_Archive_Source_Folder\Ch_Anima_V1\Ch_Anima_V1.safetensors.json
+- GalleryPath: Y:\Gallery_DB_Target_Folder
+- ComfyUiLoraPath: Y:\ComfyUI\models\loras\imported
+- LoraSubfolders: Anima -> anima
 
 Expected destinations:
+- Sidecar: Y:\Gallery_DB_Target_Folder\Civitai Archive\Ch_Anima_V1\Ch_Anima_V1.safetensors.json
+- Model: Y:\ComfyUI\models\loras\imported\anima\Ch_Anima_V1.safetensors
 
-- Sidecar: `Y:\Gallery_DB_Target_Folder\Civitai Archive\Ch_Anima_V1\Ch_Anima_V1.safetensors.json`
-- Model: `Y:\ComfyUI\models\loras\imported\anima\Ch_Anima_V1.safetensors`
+## Model Base Model resolution
 
-The sidecar remains in the Gallery archive. It is not placed next to the model in ComfyUI.
+- First use a non-empty top-level baseModel in a valid sidecar.
+- If the sidecar is missing, invalid, or lacks baseModel, scan image Metadata companions for that LoRA in deterministic ordinal path order and use the first valid model.baseModel.
+- If no usable metadata value exists, warn and skip model copy. An existing sidecar is still copied.
+- If no LoraSubfolders key exists for the resolved Base Model, display the mapping dialog. It offers an existing configured folder, the ComfyUI root, a new relative folder, or Skip model import. Persist the selected mapping in settings.json.
+- Reject rooted paths and '.' or '..' path segments; ensure the resolved destination remains within ComfyUiLoraPath.
 
-## Execution behavior
+## Independent asset behavior
 
-- Image ImportItems continue to represent Thumbnail + required image JSON + optional Full.
-- After image items are processed, the executor discovers unique LoRA folders from the Civitai image source paths and processes each model once.
-- The model filename is based on the LoRA folder name and preserved at the destination.
-- The sidecar `baseModel` value is matched case-insensitively against `AppSettings.LoraSubfolders`.
-- Empty mapping value targets the ComfyUI root. Non-empty mapping must remain inside `ComfyUiLoraPath`.
-- Both files are staged before commit. If either commit fails, newly committed partner output is removed on a best-effort basis.
-- Identical existing destination files are accepted as already copied. Different existing content is a model-level error; no overwrite occurs.
-- Missing model/sidecar, invalid JSON, missing/unknown Base Model, or unsafe mapping is reported as a model-level failure. Image items retain their own execution results.
-- Source model and sidecar are never modified.
+- Missing model: warn; preserve an existing sidecar in Gallery.
+- Missing sidecar: warn; use image Metadata fallback if available and copy the model.
+- Invalid sidecar JSON: warn; preserve the sidecar bytes and use image Metadata fallback.
+- Valid sidecar without baseModel: warn; preserve sidecar and use image Metadata fallback.
+- Unknown Base Model: ask the user to choose a mapping or skip model import.
+- Sidecar and model destination conflicts are checked independently. Identical content is accepted; different content is never overwritten.
+- Process each LoRA once regardless of image ImportItem count.
+- Copy all Civitai assets during development/testing. Do not move or delete source files.
 
 ## Requirements, decisions, and tests
 
-- Requirements: REQ-CIV-007, REQ-CIV-009 through REQ-CIV-012, REQ-SET-004.
-- Decision: [ADR-IMP-005](../../30-technical-decisions/ADR-IMP-005.md).
-- Acceptance/regression scenarios: S6.13-T01 (two image ImportItems in one LoRA folder, one image with Full and one without, and exactly one model/sidecar transfer); S6.13-T02 (independent missing-asset, metadata, mapping, idempotency, and destination-conflict cases).
-
-Test scenarios use the shared fixture authoring defaults documented in the [Testing Guide](../../50-testing/TESTING_GUIDE.md#fixture-authoring-conventions-for-windows-civitai-archive-tests). The concrete scenario files list complete source/destination paths and only independent settings or file contents; they do not repeat folder names and filename components already visible in those paths.
+- Requirements: REQ-CIV-007, REQ-CIV-009 through REQ-CIV-015, REQ-SET-004.
+- Decision: ADR-IMP-005.
+- S6.13-T01 verifies two images from one LoRA, mixed Full presence, and one model/sidecar transfer.
+- S6.13-T02 verifies missing model/sidecar, metadata fallback, invalid/incomplete sidecar preservation, interactive unknown mapping, path safety, idempotency, and independent destination conflicts.
 
 ## Verification
 
-Code has been committed to the feature branch. No build or runtime test has been performed by the assistant. Owner-run build and S6.13 scenarios are pending.
+Implementation is in progress on the feature branch. No build or runtime test has been performed by the assistant. Owner-run build and acceptance tests remain pending.
