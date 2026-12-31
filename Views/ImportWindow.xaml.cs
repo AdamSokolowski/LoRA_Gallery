@@ -151,7 +151,7 @@ public partial class ImportWindow : Window
 
             if (result.Errors.Count > 0)
             {
-                report.AppendLine().AppendLine("Errors:");
+                report.AppendLine().AppendLine("Issues (errors/warnings):");
                 foreach (string error in result.Errors.Take(20))
                     report.AppendLine("• " + error);
                 if (result.Errors.Count > 20)
