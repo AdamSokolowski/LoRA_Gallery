@@ -27,13 +27,13 @@ The executor creates a unique .import-staging-* directory beside the destination
 
 For Local, it copies or creates a shortcut, writes {} metadata, generates a JPEG thumbnail (maximum 300 pixels per side), and removes the source only after commit in Move mode.
 
-For Civitai, it copies the Thumbnail, finds and copies its metadata JSON, and copies Full only if a companion exists. Civitai source files are not modified.
+For Civitai, it stages the Thumbnail, matching Metadata JSON, and optional Full, commits the complete image set, and then removes those source files. If destination commit fails, the image-set sources remain.
 
 ## Current limitations and issues
 
 - Civitai destination metadata name is currently generated using Path.ChangeExtension and loses the image extension.
 - Conflict rename/AddIndex regenerates metadata name using baseName + ".json", also losing the image extension for Civitai.
-- Stage 6.13 model-level transfer copies each `.safetensors` once to ComfyUI using sidecar `baseModel`; the `.safetensors.json` sidecar is copied separately into the Gallery archive LoRA folder and is not copied to ComfyUI.
+- Stage 6.13 moves each `.safetensors` once to ComfyUI using sidecar `baseModel`; the `.safetensors.json` sidecar is moved separately into the Gallery archive LoRA folder and is never placed in ComfyUI. Source deletion follows destination commit; conflicting/failed assets remain at source.
 - Completed items are not added to the Images table by the inspected executor.
 - Current schema does not cleanly express missing Full.
 - MainWindow gallery fallback is not implemented.
